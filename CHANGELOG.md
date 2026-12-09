@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Soft2-Labs/unklog/compare/v0.1.1...v0.2.0) (2026-12-09)
+
+
+### Features
+
+* add .deb and .rpm packages with signed apt and rpm repositories ([44128dc](https://github.com/Soft2-Labs/unklog/commit/44128dc0b8a074878adc7b425359741fa2f75a40))
+
 ## [0.1.1](https://github.com/Soft2-Labs/unklog/compare/v0.1.0...v0.1.1) (2026-12-09)
 
 
