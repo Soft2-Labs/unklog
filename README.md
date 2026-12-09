@@ -1,5 +1,10 @@
 # unklog
 
+[![npm version](https://img.shields.io/npm/v/unklog)](https://www.npmjs.com/package/unklog)
+[![npm downloads](https://img.shields.io/npm/dm/unklog)](https://www.npmjs.com/package/unklog)
+[![CI](https://github.com/Soft2-Labs/unklog/actions/workflows/ci.yml/badge.svg)](https://github.com/Soft2-Labs/unklog/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
 **A terminal tool that shows all of a pod's logs at a glance and tells you what's wrong and why.**
 
 Debugging a broken Kubernetes pod usually means a string of `kubectl logs`, `kubectl logs --previous`,
