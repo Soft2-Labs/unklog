@@ -69,7 +69,7 @@ export function KeyBar({ lines }: { lines: Hint[][] }) {
   );
 }
 
-export function Header({ target, pods, restart }: { target: Target; pods: V1Pod[]; restart: boolean }) {
+export function Header({ target, pods, loaded, restart }: { target: Target; pods: V1Pod[]; loaded: boolean; restart: boolean }) {
   const pod = pods[0];
   const bits: [string, string?][] = [];
   if (target.kind === 'pod' && pod) {
@@ -77,6 +77,8 @@ export function Header({ target, pods, restart }: { target: Target; pods: V1Pod[
     bits.push([`● ${podStatus(pod)}`, podHealthy(pod) ? 'green' : 'red']);
     if (restarts) bits.push([`↻ ${restarts}`, 'yellow']);
     bits.push([age(pod.metadata?.creationTimestamp)]);
+  } else if (!loaded) {
+    bits.push(['loading…', 'yellow']);
   } else if (target.kind === 'pod') {
     bits.push(['pod not found (deleted?)', 'red']);
   } else {
@@ -104,12 +106,13 @@ export function Header({ target, pods, restart }: { target: Target; pods: V1Pod[
   );
 }
 
-export function PodStrip({ pods, selected, allPods, container }: { pods: V1Pod[]; selected?: V1Pod; allPods: boolean; container?: string }) {
+export function PodStrip(props: { pods: V1Pod[]; loaded: boolean; selected?: V1Pod; allPods: boolean; container?: string }) {
+  const { pods, loaded, selected, allPods, container } = props;
   return (
     <Text wrap="truncate-end">
       <Text bold> pods </Text>
       {allPods && <Text color="cyanBright">[all · container {container}] </Text>}
-      {pods.length === 0 && <Text color="yellow">no pods match the selector</Text>}
+      {loaded && pods.length === 0 && <Text color="yellow">no pods match the selector</Text>}
       {pods.map((pod) => {
         const active = !allPods && pod === selected;
         return (

@@ -44,7 +44,8 @@ export function watchResource<R extends Resource>(
     onChange([...informer.list()], errorMessage(err));
     if (!stopped) timer = setTimeout(start, RETRY_MS);
   };
-  const start = () => void informer.start().catch(retry);
+  // Emit once the initial list is in, so an empty result is reported too.
+  const start = () => void informer.start().then(emit, retry);
 
   for (const verb of [ADD, UPDATE, DELETE] as const) informer.on(verb, emit);
   informer.on(ERROR, retry);

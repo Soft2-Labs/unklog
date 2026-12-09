@@ -268,8 +268,8 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
 
   return (
     <Box flexDirection="column" height={termRows}>
-      <Header target={target} pods={sorted} restart={!!restartable} />
-      {!isPod && <PodStrip pods={sorted} selected={selected} allPods={s.allPods} container={container} />}
+      <Header target={target} pods={sorted} loaded={pods.loaded} restart={!!restartable} />
+      {!isPod && <PodStrip pods={sorted} loaded={pods.loaded} selected={selected} allPods={s.allPods} container={container} />}
       <PanelMenu panels={panels} keys={keys} open={openIds} focusedId={focused?.id} />
       {s.dialog === 'help' ? (
         <Help height={bodyHeight} workload={!isPod} />
