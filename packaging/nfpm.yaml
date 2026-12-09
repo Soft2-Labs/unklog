@@ -1,0 +1,36 @@
+# .deb and .rpm package definition, used by packaging/build.sh.
+name: unklog
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: admin
+priority: optional
+maintainer: Soft2 Labs <dev@soft2.ai>
+vendor: Soft2 Labs
+homepage: https://github.com/Soft2-Labs/unklog
+license: Apache-2.0
+description: |
+  Debug Kubernetes pods at a glance.
+  A terminal tool that shows all of a pod's logs at a glance and tells you
+  what's wrong and why. Includes its own Node.js runtime.
+
+contents:
+  - src: build/unklog.mjs
+    dst: /usr/lib/unklog/unklog.mjs
+  - src: build/node/node # this architecture's Node.js, staged by build.sh
+    dst: /usr/lib/unklog/node
+    file_info: { mode: 0755 }
+  - src: packaging/unklog.sh
+    dst: /usr/bin/unklog
+    file_info: { mode: 0755 }
+  - src: /usr/bin/unklog
+    dst: /usr/bin/unk
+    type: symlink
+  - src: rules/
+    dst: /usr/share/unklog/rules
+  - src: LICENSE
+    dst: /usr/share/licenses/unklog/LICENSE
+
+rpm:
+  signature:
+    key_file: ${RPM_SIGNING_KEY}

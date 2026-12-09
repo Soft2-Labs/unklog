@@ -6,6 +6,9 @@ import { connect, errorMessage, kubeconfigSource } from './kube.ts';
 import { classifier, loadRules } from './rules.ts';
 import { findTargets } from './targets.ts';
 
+/** Set when bundled for the Linux packages, which have no package.json. */
+declare const UNKLOG_VERSION: string | undefined;
+
 const USAGE = `unklog: debug a Kubernetes pod at a glance (alias: unk)
 
 Usage
@@ -56,7 +59,8 @@ async function main() {
     },
   });
   if (values.version) {
-    return console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+    const bundled = typeof UNKLOG_VERSION === 'string' ? UNKLOG_VERSION : undefined;
+    return console.log(bundled ?? JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
   }
   if (values.help || positionals.length !== 1) return console.log(USAGE);
 

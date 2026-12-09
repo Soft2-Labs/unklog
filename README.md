@@ -12,56 +12,35 @@ Debugging a broken Kubernetes pod usually means a string of `kubectl logs`, `kub
 container's logs and the pod's events on one screen, brings in the previous logs of containers that
 restarted, and recognises common failures. It highlights the line that gave each one away and explains it.
 
-```
- unklog  prod/api   ● CrashLoopBackOff   ↻ 19   1h    ⟳  r
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ PANELS │  1 init:migrate ✓  │  2 app ✖  │  3 proxy ✓  │  e events ●  │  i info ✖                     │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────╯
-┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭──────────────────────────────────────────────────╮
-┃ 2 app  CrashLoopBackOff · ↻ 19                 Ｘ┃│ e events  1 warning                            Ｘ│
-┃ 13:03:31 INFO starting server on :8080           ┃│▌13:05:12 ⚠ BackOff Back-off restarting failed co…│
-┃ 13:03:31 INFO connecting to postgres host=db por…┃│                                                  │
-┃▌13:03:34 ERROR dial tcp 10.0.4.7:5432: connect: …┃│                                                  │
-┃ 13:03:34 FATAL shutting down                     ┃│                                                  │
-┃          ── restart #19 · Error · exit 1 · at 13…┃│                                                  │
-┃▌         waiting: CrashLoopBackOff — back-off 5m…┃│                                                  │
-┃                                                  ┃│                                                  │
-┃                                                  ┃│                                                  │
-┃                                                  ┃│                                                  │
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰──────────────────────────────────────────────────╯
- ISSUES  ✖ Database connection failed app·prev:3   ✖ Container keeps crashing (CrashLoopBackOff) app:6 …
-────────────────────────────────────────────────────────────────────────────────────────────────────────
- ← ↑ ↓ → tab move between panels  j k scroll  enter fullscreen  f follow on/off
- 1-9 e i open/close panel  / search  ? help  q quit
-```
-
-## Features
-
-- **Every container side by side.** Init containers, app containers and events, each in its own
-  panel, streaming live. Open, close, fullscreen and move between panels from the keyboard.
-- **Previous logs joined in.** A container that restarted shows the logs of its previous run, a
-  `── restart #3 · OOMKilled · exit 137 ──` separator, then the current logs.
-- **Issues detected and explained.** Image pull errors, OOM kills, crash loops, missing ConfigMaps
-  and Secrets, scheduling and volume problems, failing probes, database, DNS and TLS errors, and more.
-  The triggering line is highlighted, and each issue says why it happens and what to check.
-- **Rules you can extend.** Issue detection is driven by plain YAML files: add your own, or override
-  the built-in ones.
-- **The right panels first.** unklog opens what matters for the pod's state: the failing containers
-  of a crashing pod, the unfinished init containers of a pod that is initialising.
-- **Pod and workload info.** Node and IPs, QoS class, images, ports, resources, replicas, strategy,
-  revision and failing conditions in one panel.
-- **Deployments and statefulsets.** Switch between pods, or see the same container of all pods side by side.
-- **Find pods by part of their name.** In any namespace, with a picker when several match.
-- **Restart a pod.** Asks first, then deletes the pod so its controller starts a new one.
-- **Works like kubectl.** Same kubeconfig, contexts and credentials. Only reads, except for a restart you confirm.
-
 ## Install
 
+**npm** (needs Node.js 22 or newer):
+
 ```sh
-npm install -g unklog     # installs the commands `unklog` and `unk`
+npm install -g unklog        # installs the commands unklog and unk
 ```
 
-Requires Node.js 22 or newer.
+**Debian, Ubuntu** (apt; the package includes its own Node.js):
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://soft2-labs.github.io/unklog/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/unklog.gpg
+echo "deb [signed-by=/etc/apt/keyrings/unklog.gpg] https://soft2-labs.github.io/unklog/deb ./" | sudo tee /etc/apt/sources.list.d/unklog.list
+sudo apt update && sudo apt install unklog
+```
+
+**Fedora, RHEL, Rocky, AlmaLinux** (dnf; the package includes its own Node.js):
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/unklog.repo https://soft2-labs.github.io/unklog/unklog.repo
+sudo dnf install unklog       # first install asks to trust the unklog signing key
+```
+
+Packages are signed: apt checks the repository signature, and dnf checks both the repository and
+each package against the key at `https://soft2-labs.github.io/unklog/gpg.key`.
+
+**Download**: `.deb` and `.rpm` files for amd64 and arm64 are attached to every
+[GitHub release](https://github.com/Soft2-Labs/unklog/releases), e.g. `sudo apt install ./unklog_<version>_amd64.deb`.
 
 ## Usage
 
@@ -92,7 +71,52 @@ context…), it says what went wrong and which context, server and kubeconfig it
 | `--since <duration>` | only logs newer than e.g. `30s`, `10m`, `2h` |
 | `--rules <dir>` | extra issue rules; can be repeated |
 
-### What you see
+This is what a crash-looping pod looks like:
+
+```
+ unklog  prod/api   ● CrashLoopBackOff   ↻ 55   4h    ⟳  r
+╭──────────────────────────────────────────────────────────────────────────────────────╮
+│ PANELS │  1 init:migrate ✓  │  2 app ✖  │  3 proxy ✓  │  e events ●  │  i info ✖     │
+╰──────────────────────────────────────────────────────────────────────────────────────╯
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭──────────────────────────────────────────╮
+┃ 2 app  CrashLoopBackOff · ↻ 55          X┃│ e events  1 warning                     X│
+┃ 16:09:43 INFO starting server on :8080   ┃│▌16:10:17 ⚠ BackOff Back-off restarting f…│
+┃ 16:09:43 INFO connecting to postgres hos…┃│                                          │
+┃▌16:09:46 ERROR dial tcp 10.0.4.7:5432: c…┃│                                          │
+┃ 16:09:46 FATAL shutting down             ┃│                                          │
+┃          ── restart #55 · Error · exit 1…┃│                                          │
+┃▌         waiting: CrashLoopBackOff — bac…┃│                                          │
+┃                                          ┃│                                          │
+┃                                          ┃│                                          │
+┃                                          ┃│                                          │
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰──────────────────────────────────────────╯
+ ISSUES  ✖ Database connection failed app·prev:3   ✖ Container keeps crashing (CrashLoo…
+────────────────────────────────────────────────────────────────────────────────────────
+ ← ↑ ↓ → tab move between panels  j k scroll  enter fullscreen  f follow on/off
+ 1-9 e i open/close panel  / search  ? help  q quit
+```
+
+## Features
+
+- **Every container side by side.** Init containers, app containers and events, each in its own
+  panel, streaming live. Open, close, fullscreen and move between panels from the keyboard.
+- **Previous logs joined in.** A container that restarted shows the logs of its previous run, a
+  `── restart #3 · OOMKilled · exit 137 ──` separator, then the current logs.
+- **Issues detected and explained.** Image pull errors, OOM kills, crash loops, missing ConfigMaps
+  and Secrets, scheduling and volume problems, failing probes, database, DNS and TLS errors, and more.
+  The triggering line is highlighted, and each issue says why it happens and what to check.
+- **Rules you can extend.** Issue detection is driven by plain YAML files: add your own, or override
+  the built-in ones.
+- **The right panels first.** unklog opens what matters for the pod's state: the failing containers
+  of a crashing pod, the unfinished init containers of a pod that is initialising.
+- **Pod and workload info.** Node and IPs, QoS class, images, ports, resources, replicas, strategy,
+  revision and failing conditions in one panel.
+- **Deployments and statefulsets.** Switch between pods, or see the same container of all pods side by side.
+- **Find pods by part of their name.** In any namespace, with a picker when several match.
+- **Restart a pod.** Asks first, then deletes the pod so its controller starts a new one.
+- **Works like kubectl.** Same kubeconfig, contexts and credentials. Only reads, except for a restart you confirm.
+
+## What you see
 
 | Panels opened first | |
 | --- | --- |
@@ -106,7 +130,7 @@ The defaults follow the pod until you open or close a panel yourself. The menu b
 lists every panel with its key; the bottom of the screen shows the detected issues and the
 essential keys. Press `?` for all keys.
 
-### Keys
+## Keys
 
 | Key | |
 | --- | --- |
@@ -189,6 +213,8 @@ The code is small on purpose. Its only dependencies are `ink`, `react`, `@kubern
 | `src/rules.ts` | loading rules and matching lines |
 | `src/actions.ts` | restarting pods |
 | `src/ui/` | Ink components; `model.ts` and `info.ts` hold the pure logic behind them |
+| `packaging/` | .deb/.rpm packages (`build.sh`) and the signed apt/rpm repositories (`repo.sh`) |
+| `scripts/bundle.ts` | bundles unklog into one file for the Linux packages |
 | `.github/workflows/ci.yml` | build, test, scan, release and publish pipeline |
 | `rules/` | built-in issue rules |
 | `examples/` | manifests for trying unklog |
@@ -244,8 +270,13 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 1. On every push to `main`, release-please opens or updates a **release pull request**. It contains
    the next version, computed from the commit types, and the `CHANGELOG.md` entries.
-2. **Merging** that pull request tags the version, creates the GitHub release, and publishes the
-   package to npm.
+2. **Merging** that pull request tags the version, creates the GitHub release, publishes the
+   package to npm, attaches `.deb` and `.rpm` packages (amd64 and arm64) to the release, and
+   updates the signed apt and rpm repositories on GitHub Pages.
+
+The Linux packages bundle unklog into a single file and ship it with an official Node.js runtime,
+so they work on systems without Node.js. To build them locally (needs `bun` and `docker`):
+`./packaging/build.sh`.
 
 Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers): npm trusts
 the workflow itself, so no npm token is stored anywhere, and each version gets a provenance statement.
