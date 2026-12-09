@@ -1,0 +1,53 @@
+{
+  "name": "unklog",
+  "version": "0.1.0",
+  "description": "Debug Kubernetes pods at a glance: every container log side by side, previous logs, events, and automatic issue hints.",
+  "keywords": [
+    "kubernetes",
+    "k8s",
+    "logs",
+    "debug",
+    "tui",
+    "cli",
+    "ink"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/soft2labs/unklog.git"
+  },
+  "homepage": "https://github.com/soft2labs/unklog#readme",
+  "bugs": {
+    "url": "https://github.com/soft2labs/unklog/issues"
+  },
+  "type": "module",
+  "bin": {
+    "unklog": "dist/cli.js",
+    "unk": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "rules"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/cli.js",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "dependencies": {
+    "@kubernetes/client-node": "^2.0.2",
+    "ink": "^8.0.0",
+    "react": "^19.3.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2"
+  }
+}

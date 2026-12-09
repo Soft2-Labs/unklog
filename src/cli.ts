@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { type Where, connectionHelp } from './help.ts';
+import { connect, errorMessage, kubeconfigSource } from './kube.ts';
+import { classifier, loadRules } from './rules.ts';
+import { findTargets } from './targets.ts';
+
+const USAGE = `unklog: debug a Kubernetes pod at a glance (alias: unk)
+
+Usage
+  unklog [flags] <query>
+
+  <query> is part of a pod name, or deploy/<name> or sts/<name> for a deployment or
+  statefulset. Without -n every namespace is searched. Several matches open a picker.
+
+Examples
+  unklog api                  pods whose name contains "api", in any namespace
+  unklog -n prod api          the same, in namespace prod
+  unklog deploy/api           a deployment (switch pods with p, all pods side by side with a)
+  unklog sts/postgres -n data a statefulset
+
+Flags
+  -n, --namespace <ns>     namespace to search (default: all you can read)
+      --context <name>     kubeconfig context to use
+      --kubeconfig <path>  kubeconfig file (default: $KUBECONFIG, then ~/.kube/config)
+      --tail <lines>       log lines per container (default 500)
+      --since <duration>   only logs newer than this, e.g. 30s, 10m, 2h
+      --rules <dir>        extra issue rules (*.yaml); can be repeated
+  -h, --help               show this help
+  -v, --version            show the version
+
+Press ? inside the viewer for keys.`;
+
+function parseDuration(text: string): number {
+  const m = /^(\d+)(s|m|h|d)$/.exec(text);
+  if (!m) throw new Error(`invalid duration "${text}" (use e.g. 30s, 10m, 2h)`);
+  return Number(m[1]) * { s: 1, m: 60, h: 3600, d: 86400 }[m[2] as 's' | 'm' | 'h' | 'd'];
+}
+
+/** Connection details, filled in as they become known, for error messages. */
+const where: Where = {};
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      namespace: { type: 'string', short: 'n' },
+      context: { type: 'string' },
+      kubeconfig: { type: 'string' },
+      tail: { type: 'string', default: '500' },
+      since: { type: 'string' },
+      rules: { type: 'string', multiple: true, default: [] },
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
+    },
+  });
+  if (values.version) {
+    return console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  }
+  if (values.help || positionals.length !== 1) return console.log(USAGE);
+
+  const query = positionals[0]!;
+  const tail = Number(values.tail);
+  if (!Number.isInteger(tail) || tail < 0) throw new Error(`invalid --tail "${values.tail}"`);
+  const sinceSeconds = values.since ? parseDuration(values.since) : undefined;
+  const classify = classifier(loadRules(values.rules));
+  Object.assign(where, { source: kubeconfigSource(values.kubeconfig), context: values.context });
+  const kube = connect({ kubeconfig: values.kubeconfig, context: values.context });
+  Object.assign(where, { context: kube.context, server: kube.server });
+
+  const targets = await findTargets(kube, query, values.namespace);
+  if (targets.length === 0) {
+    const where = values.namespace ? `namespace "${values.namespace}"` : 'any namespace';
+    throw new Error(`nothing matching "${query}" in ${where} (context ${kube.context})`);
+  }
+
+  // Load the UI only now, after choosing React's production build (much faster than development).
+  process.env.NODE_ENV ??= 'production';
+  const [{ createElement }, { render }, { App }] = await Promise.all([import('react'), import('ink'), import('./ui/App.tsx')]);
+  const app = render(createElement(App, { kube, classify, query, targets, tail, sinceSeconds }), { alternateScreen: true });
+  await app.waitUntilExit();
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error(connectionHelp(err, where) ?? `unklog: ${errorMessage(err)}`);
+  process.exit(1);
+});

@@ -1,0 +1,29 @@
+# Health checks.
+- id: liveness-probe
+  title: Liveness probe failing
+  sources: [events]
+  match: [Liveness probe failed]
+  why: The kubelet restarts the container when this probe keeps failing. The app may be hung, too slow to start, or the probe may point to the wrong port or path.
+  check:
+    - The probe's port and path match what the app serves
+    - initialDelaySeconds / a startupProbe for slow starts
+    - timeoutSeconds against how fast the endpoint answers under load
+
+- id: readiness-probe
+  title: Readiness probe failing
+  severity: warning
+  sources: [events]
+  match: [Readiness probe failed]
+  why: The pod gets no traffic from Services while this probe fails.
+  check:
+    - The probe's port and path match what the app serves
+    - Dependencies checked by the readiness endpoint (database, cache)
+
+- id: startup-probe
+  title: Startup probe failing
+  sources: [events]
+  match: [Startup probe failed]
+  why: The app doesn't become healthy within failureThreshold × periodSeconds, so it is restarted before it finishes starting.
+  check:
+    - Raise failureThreshold for slow starts
+    - The probe's port and path

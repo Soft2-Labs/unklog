@@ -1,0 +1,26 @@
+# Pods that can't be placed or created.
+- id: unschedulable
+  title: Pod can't be scheduled
+  sources: [status, events]
+  match:
+    - FailedScheduling
+    - Unschedulable
+    - Insufficient (cpu|memory|ephemeral-storage|nvidia\.com/gpu)
+    - untolerated taint
+    - didn't match Pod's node affinity
+  why: No node satisfies the pod's resource requests, node selector, affinity or tolerations.
+  check:
+    - The pod's resource requests against free capacity on nodes
+    - nodeSelector, affinity and tolerations against node labels and taints
+    - Whether the cluster autoscaler is able to add a node
+
+- id: quota
+  title: Blocked by quota or limit range
+  sources: [events]
+  match:
+    - exceeded quota
+    - FailedCreate
+    - must specify (limits|requests)
+  why: The namespace's ResourceQuota or LimitRange rejects the pod, so the controller can't create it.
+  check:
+    - kubectl describe resourcequota,limitrange -n <namespace>

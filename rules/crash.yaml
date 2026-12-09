@@ -1,0 +1,60 @@
+# Containers that die.
+- id: oom-killed
+  title: Out of memory (OOMKilled)
+  priority: 10
+  sources: [status, events]
+  match:
+    - OOMKilled
+    - exit 137
+  why: The container used more memory than its limit and the kernel killed it.
+  check:
+    - resources.limits.memory against the real usage (kubectl top pod)
+    - Runtime heap settings (e.g. JVM -Xmx, Node --max-old-space-size) fit inside the limit
+    - A memory leak, or a bigger request/batch than usual
+
+- id: crash-loop
+  title: Container keeps crashing (CrashLoopBackOff)
+  priority: -5
+  sources: [status, events]
+  match:
+    - CrashLoopBackOff
+    - Back-off restarting failed container
+  why: The container exits shortly after starting and Kubernetes waits longer before each restart. The reason is usually in the last lines before the restart separator.
+  check:
+    - The previous logs (shown above the restart separator)
+    - The exit code; 1 is usually an application error, 137 is a kill (OOM or liveness probe)
+
+- id: app-crash
+  title: Application crashed (panic / unhandled exception)
+  match:
+    - "^panic: "
+    - "fatal error: "
+    - Traceback \(most recent call last\)
+    - Exception in thread
+    - Unhandled( promise)? rejection|uncaughtException
+    - segmentation fault|SIGSEGV
+  why: The application hit an error it didn't handle. The stack trace below the highlighted line points to the code.
+  check:
+    - The first application frame in the stack trace
+    - Whether it started after a new release or config change
+
+- id: port-in-use
+  title: Port already in use
+  match: [address already in use, EADDRINUSE]
+  why: Two processes in the pod try to listen on the same port. With host networking, a process on the node may hold it.
+  check:
+    - containerPort values of every container in the pod
+    - hostNetwork / hostPort settings
+
+- id: evicted
+  title: Pod evicted by the node
+  sources: [status, events]
+  match:
+    - Evicted
+    - The node was low on resource
+    - DiskPressure|MemoryPressure
+  why: The node ran short of memory or disk and removed pods to recover.
+  check:
+    - Node conditions (kubectl describe node)
+    - ephemeral-storage usage of the pod (logs, emptyDir, /tmp)
+    - Memory requests that are far below the real usage

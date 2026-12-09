@@ -1,0 +1,95 @@
+# Databases and network. Database rules have a higher priority than the generic connection rules.
+- id: db-connection
+  title: Database connection failed
+  priority: 10
+  sources: [logs]
+  match:
+    - (5432|3306|27017|6379|9042|1433)\b.{0,40}(connection refused|timed? ?out|no route to host)
+    - (connection refused|ECONNREFUSED).{0,40}:(5432|3306|27017|6379|9042|1433)\b
+    - could not connect to (the )?(server|database)
+    - Can't connect to MySQL server
+    - Communications link failure
+    - MongoNetworkError|MongoServerSelectionError
+    - Redis (connection|client).{0,40}(error|refused|failed)
+    - Connection to \S+ refused\. Check that the hostname and port are correct
+    - the database system is (starting up|shutting down)
+  why: The application can't reach its database. The database may be down, its Service may have no ready endpoints, the host or port may be wrong, or a NetworkPolicy may block the traffic.
+  check:
+    - The database pod is running and its Service has endpoints (kubectl get endpoints)
+    - Host and port in the app's config or Secret
+    - NetworkPolicies on both namespaces
+
+- id: db-auth
+  title: Database authentication failed
+  priority: 10
+  sources: [logs]
+  match:
+    - password authentication failed for user
+    - Access denied for user
+    - Authentication failed\. *\(.*Mongo
+    - WRONGPASS|NOAUTH Authentication required
+    - FATAL:\s+(role|database) "[^"]+" does not exist
+  why: The database rejects the credentials or the database/user doesn't exist.
+  check:
+    - The Secret holding the credentials (and whether it changed recently)
+    - The user and database exist on the server
+
+- id: db-too-many-connections
+  title: Database connection limit reached
+  priority: 10
+  sources: [logs]
+  match: [too many connections, remaining connection slots are reserved, max_connections]
+  why: The database refuses new connections because its limit is reached, often after scaling the app up.
+  check:
+    - Connection pool size × replicas against the database's max_connections
+    - Leaked or idle connections
+
+- id: dns
+  title: DNS lookup failed
+  sources: [logs]
+  match:
+    - no such host
+    - ENOTFOUND|EAI_AGAIN
+    - Temporary failure in name resolution
+    - Name or service not known
+    - server misbehaving
+    - UnknownHostException
+  why: A hostname can't be resolved. It may be misspelled, in another namespace (use <service>.<namespace>), or cluster DNS may be failing.
+  check:
+    - The hostname in the config, including namespace and port
+    - CoreDNS pods are running (kubectl -n kube-system get pods -l k8s-app=kube-dns)
+
+- id: tls
+  title: TLS certificate problem
+  sources: [logs]
+  match:
+    - "x509: "
+    - certificate (has expired|is not valid|signed by unknown authority|verify failed)
+    - CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|SELF_SIGNED_CERT_IN_CHAIN|DEPTH_ZERO_SELF_SIGNED_CERT
+    - SSL routines|SSLHandshakeException|PKIX path building failed
+  why: A TLS connection fails because a certificate is expired, untrusted or for another hostname.
+  check:
+    - The certificate's expiry and names (openssl s_client -connect host:port)
+    - The CA bundle mounted in the container
+
+- id: connection-refused
+  title: Connection refused
+  priority: -10
+  severity: warning
+  sources: [logs]
+  match: [connection refused, ECONNREFUSED]
+  why: Nothing is listening at the address the application connects to. The target may be down or not ready yet, or the port may be wrong.
+  check:
+    - The target Service has ready endpoints
+    - The port in the config matches the target's port
+
+- id: timeout
+  title: Network timeout
+  priority: -10
+  severity: warning
+  sources: [logs]
+  match: [i/o timeout, ETIMEDOUT, context deadline exceeded, connection timed out, Read timed out]
+  why: A connection or request didn't complete in time. The target may be overloaded, or traffic may be dropped by a NetworkPolicy or firewall.
+  check:
+    - NetworkPolicies and egress firewall rules
+    - Latency and load of the target

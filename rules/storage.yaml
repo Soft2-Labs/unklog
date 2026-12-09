@@ -1,0 +1,66 @@
+# Volumes and file systems.
+- id: volume-attach
+  title: Volume can't be attached
+  priority: 5
+  sources: [events, status]
+  match:
+    - FailedAttachVolume
+    - Multi-Attach error
+    - AttachVolume.Attach failed
+  why: The storage system can't attach the disk to the node. A ReadWriteOnce volume may still be attached to another node, for example after a node failure or during a rolling update.
+  check:
+    - kubectl get volumeattachment for the PV
+    - The old pod or node still holding the volume
+    - The deployment strategy (Recreate avoids two pods on a RWO volume)
+
+- id: volume-mount
+  title: Volume can't be mounted
+  sources: [events, status]
+  match:
+    - FailedMount
+    - MountVolume\.\w+ failed
+    - Unable to attach or mount volumes
+  why: The kubelet can't mount a volume into the pod. The PVC, Secret or ConfigMap may be missing, or the storage driver reports an error.
+  check:
+    - The volume named in the event exists (PVC, Secret, ConfigMap)
+    - CSI driver pods on the node are running
+
+- id: pvc-pending
+  title: PersistentVolumeClaim not bound
+  sources: [events, status]
+  match:
+    - unbound immediate PersistentVolumeClaims
+    - persistentvolumeclaim "[^"]+" not found
+    - ProvisioningFailed
+    - waiting for a volume to be created
+  why: The claim has no volume. The storage class may not exist, the provisioner may be failing, or no volume matches.
+  check:
+    - kubectl describe pvc -n <namespace>
+    - storageClassName exists and its provisioner is running
+
+- id: disk-full
+  title: Disk full
+  match: [No space left on device, ENOSPC, disk quota exceeded]
+  why: The volume or the container's writable layer is full.
+  check:
+    - Size and usage of the volume being written
+    - ephemeral-storage limits and logs or temp files written inside the container
+
+- id: read-only-fs
+  title: Read-only file system
+  match: [Read-only file system, EROFS]
+  why: The application writes to a path that is mounted read-only, often because of readOnlyRootFilesystem.
+  check:
+    - securityContext.readOnlyRootFilesystem
+    - Mount a writable emptyDir at the path being written (e.g. /tmp)
+
+- id: permission-denied
+  title: Permission denied
+  priority: -5
+  severity: warning
+  sources: [logs]
+  match: [permission denied, EACCES, Operation not permitted]
+  why: The process lacks permission on a file, socket or syscall, often because it runs as a non-root user.
+  check:
+    - securityContext runAsUser / fsGroup against the owner of the files
+    - Capabilities dropped by the security context or pod security policy

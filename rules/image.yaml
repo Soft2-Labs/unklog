@@ -1,0 +1,36 @@
+# Image problems: the kubelet cannot get or start the container image.
+- id: image-pull
+  title: Image can't be pulled
+  sources: [status, events]
+  match:
+    - ImagePullBackOff|ErrImagePull
+    - Failed to pull image
+    - manifest (for \S+ )?(is )?unknown
+    - pull access denied
+    - failed to resolve reference
+    - "unauthorized: authentication required"
+  why: The kubelet can't fetch the image. The name or tag may be wrong, the registry may need credentials, or the node can't reach the registry.
+  check:
+    - The image name and tag exist in the registry
+    - imagePullSecrets are set on the pod or its service account
+    - The node can reach the registry (proxy, firewall, DNS)
+
+- id: invalid-image
+  title: Invalid image name
+  sources: [status, events]
+  match: [InvalidImageName]
+  why: The image reference can't be parsed.
+  check:
+    - The image field for typos, uppercase letters or a stray space
+
+- id: exec-format
+  title: Wrong image architecture or entrypoint
+  match:
+    - exec format error
+    - "exec: \\S+: no such file or directory"
+    - executable file not found in \$PATH
+    - StartError
+  why: The container's command can't be executed. Often the image was built for another CPU architecture (arm64 vs amd64), or the command or entrypoint doesn't exist in the image.
+  check:
+    - The image platform matches the node architecture
+    - command/args in the pod spec point to a binary that exists in the image

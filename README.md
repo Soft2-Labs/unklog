@@ -1,0 +1,213 @@
+# unklog
+
+**A terminal tool that shows all of a pod's logs at a glance and tells you what's wrong and why.**
+
+Debugging a broken Kubernetes pod usually means a string of `kubectl logs`, `kubectl logs --previous`,
+`kubectl describe` and `kubectl get events` calls, then reading through all of it. unklog puts every
+container's logs and the pod's events on one screen, brings in the previous logs of containers that
+restarted, and recognises common failures. It highlights the line that gave each one away and explains it.
+
+```
+ unklog  prod/api   ● CrashLoopBackOff   ↻ 19   1h    ⟳  r
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ PANELS │  1 init:migrate ✓  │  2 app ✖  │  3 proxy ✓  │  e events ●  │  i info ✖                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────╯
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓╭──────────────────────────────────────────────────╮
+┃ 2 app  CrashLoopBackOff · ↻ 19                 Ｘ┃│ e events  1 warning                            Ｘ│
+┃ 13:03:31 INFO starting server on :8080           ┃│▌13:05:12 ⚠ BackOff Back-off restarting failed co…│
+┃ 13:03:31 INFO connecting to postgres host=db por…┃│                                                  │
+┃▌13:03:34 ERROR dial tcp 10.0.4.7:5432: connect: …┃│                                                  │
+┃ 13:03:34 FATAL shutting down                     ┃│                                                  │
+┃          ── restart #19 · Error · exit 1 · at 13…┃│                                                  │
+┃▌         waiting: CrashLoopBackOff — back-off 5m…┃│                                                  │
+┃                                                  ┃│                                                  │
+┃                                                  ┃│                                                  │
+┃                                                  ┃│                                                  │
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰──────────────────────────────────────────────────╯
+ ISSUES  ✖ Database connection failed app·prev:3   ✖ Container keeps crashing (CrashLoopBackOff) app:6 …
+────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ← ↑ ↓ → tab move between panels  j k scroll  enter fullscreen  f follow on/off
+ 1-9 e i open/close panel  / search  ? help  q quit
+```
+
+## Features
+
+- **Every container side by side.** Init containers, app containers and events, each in its own
+  panel, streaming live. Open, close, fullscreen and move between panels from the keyboard.
+- **Previous logs joined in.** A container that restarted shows the logs of its previous run, a
+  `── restart #3 · OOMKilled · exit 137 ──` separator, then the current logs.
+- **Issues detected and explained.** Image pull errors, OOM kills, crash loops, missing ConfigMaps
+  and Secrets, scheduling and volume problems, failing probes, database, DNS and TLS errors, and more.
+  The triggering line is highlighted, and each issue says why it happens and what to check.
+- **Rules you can extend.** Issue detection is driven by plain YAML files: add your own, or override
+  the built-in ones.
+- **The right panels first.** unklog opens what matters for the pod's state: the failing containers
+  of a crashing pod, the unfinished init containers of a pod that is initialising.
+- **Pod and workload info.** Node and IPs, QoS class, images, ports, resources, replicas, strategy,
+  revision and failing conditions in one panel.
+- **Deployments and statefulsets.** Switch between pods, or see the same container of all pods side by side.
+- **Find pods by part of their name.** In any namespace, with a picker when several match.
+- **Restart a pod.** Asks first, then deletes the pod so its controller starts a new one.
+- **Works like kubectl.** Same kubeconfig, contexts and credentials. Only reads, except for a restart you confirm.
+
+## Install
+
+```sh
+npm install -g unklog     # installs the commands `unklog` and `unk`
+```
+
+Requires Node.js 22 or newer.
+
+## Usage
+
+```sh
+unklog api                  # pods whose name contains "api", in any namespace
+unk -n prod api             # the same, only in namespace prod
+unk deploy/api              # a deployment (also: sts/<name> for statefulsets)
+unk --context staging api   # another kubeconfig context
+```
+
+- **Finding the target.** The query is any part of the name. One match opens directly;
+  several open a picker (unhealthy first, type to filter). An exact name always wins.
+- **Namespaces.** Without `-n`, unklog searches every namespace in one request. If you
+  may not list across the cluster, it searches each namespace you can read, or the
+  namespace of your kubeconfig context.
+- **Credentials** are found like kubectl finds them: `--kubeconfig`, then `$KUBECONFIG`,
+  then `~/.kube/config`, then the in-cluster service account.
+
+If unklog can't connect (expired login, missing credential plugin, unreachable server, wrong
+context…), it says what went wrong and which context, server and kubeconfig it used.
+
+| Flag | |
+| --- | --- |
+| `-n, --namespace <ns>` | namespace to search (default: all you can read) |
+| `--context <name>` | kubeconfig context |
+| `--kubeconfig <path>` | kubeconfig file |
+| `--tail <lines>` | log lines per container (default 500) |
+| `--since <duration>` | only logs newer than e.g. `30s`, `10m`, `2h` |
+| `--rules <dir>` | extra issue rules; can be repeated |
+
+### What you see
+
+| Panels opened first | |
+| --- | --- |
+| healthy pod | the first container |
+| failing (crashed, restarted, image or config errors) | the failing containers, plus events if they warn |
+| initialising | the init containers that haven't finished |
+| starting | the first container and events |
+| not ready or not scheduled | the containers that aren't ready, and events |
+
+The defaults follow the pod until you open or close a panel yourself. The menu bar at the top
+lists every panel with its key; the bottom of the screen shows the detected issues and the
+essential keys. Press `?` for all keys.
+
+### Keys
+
+| Key | |
+| --- | --- |
+| `←` `↑` `↓` `→`, `tab` | move between panels (in fullscreen: `↑` `↓` scroll, `←` `→` switch panel) |
+| `1`–`9`, `e`, `i` | open / close a container panel, the events panel, the info panel |
+| `x` | close the focused panel |
+| `enter` | fullscreen the panel; `esc` goes back |
+| `j` `k`, `pgup` `pgdn` | scroll; scrolling up pauses following |
+| `f` | follow on / off |
+| `/`, `n`, `N` | search (while typing: `tab`/`↓` next match, `shift-tab`/`↑` previous); next / previous match |
+| `]`, `[` | jump to the next / previous issue |
+| `w`, `t`, `l` | wrap lines, timestamps, layout (grid, rows, columns) |
+| `p` `P`, `a`, `c` | workloads: switch pod, all pods side by side, pick container |
+| `r` | restart the pod (the orange ⟳ button): asks first, then deletes it so its controller starts a new one |
+| `?`, `q` | help, quit |
+
+## Issue rules
+
+Issues come from rules in YAML files. unklog loads, in this order:
+
+1. the built-in rules in [`rules/`](rules)
+2. `~/.config/unklog/rules/*.yaml` (or `$XDG_CONFIG_HOME/unklog/rules`)
+3. every `--rules <dir>`
+
+A later rule with the same `id` replaces an earlier one, so you can tune a built-in rule
+or add your own patterns (your app's typical failures, for example).
+
+```yaml
+- id: image-pull                # unique; reuse an id to override a rule
+  title: Image can't be pulled  # shown in the issue bar
+  severity: error               # error (default) or warning
+  sources: [status, events]     # where to look: logs, events, status (default: all three)
+  priority: 0                   # higher is tried first when several rules match a line
+  match:                        # regular expressions, case-insensitive
+    - ImagePullBackOff|ErrImagePull
+    - manifest (for \S+ )?(is )?unknown
+  why: The kubelet can't fetch the image.
+  check:
+    - The image name and tag exist in the registry
+    - imagePullSecrets are set on the pod or its service account
+```
+
+The sources are:
+
+- **`logs`**: container log lines
+- **`events`**: Kubernetes events, as `⚠ <Reason> <message>`
+- **`status`**: what the API reports about containers and pods. This covers waiting reasons,
+  how the previous run ended (the restart separator, e.g. `OOMKilled · exit 137`), and pod conditions.
+
+Each line gets at most one issue: the first rule that matches, by priority. Generic rules
+like `connection-refused` have a low priority, so specific ones like `db-connection` win.
+
+## Development
+
+```sh
+git clone https://github.com/soft2labs/unklog.git && cd unklog
+npm install
+npm run build && node dist/cli.js <query>   # or: npm run dev (tsc --watch)
+npm test                                    # unit tests (node:test, no build needed)
+```
+
+To try unklog on typical failures, use a local cluster and the example namespace:
+
+```sh
+minikube start                              # or: kind create cluster
+kubectl apply -f examples/broken.yaml       # crash loop, OOM, bad image, missing Secret, unschedulable…
+node dist/cli.js -n unklog-demo api
+```
+
+The code is small on purpose. Its only dependencies are `ink`, `react`, `@kubernetes/client-node` and `yaml`.
+
+| Path | |
+| --- | --- |
+| `src/cli.ts` | flags, finding the target, starting the UI |
+| `src/kube.ts` | kubeconfig loading and API clients |
+| `src/help.ts` | explaining connection failures |
+| `src/targets.ts` | finding pods, deployments and statefulsets by name |
+| `src/watch.ts` | live lists of pods, events and workloads |
+| `src/logs.ts` | log streams: previous run, restart separator, current logs, reconnects |
+| `src/rules.ts` | loading rules and matching lines |
+| `src/actions.ts` | restarting pods |
+| `src/ui/` | Ink components; `model.ts` and `info.ts` hold the pure logic behind them |
+| `rules/` | built-in issue rules |
+| `examples/` | manifests for trying unklog |
+
+## Contributing
+
+Contributions are welcome: bug reports, new issue rules, fixes and features.
+
+- **Report a bug or ask for a feature** by opening an [issue](https://github.com/soft2labs/unklog/issues). For bugs, include the unklog and
+  Kubernetes versions, the command you ran, and what you saw (a screenshot helps).
+- **Add an issue rule.** Rules for common failures are the easiest and most useful contribution.
+  Add it to the matching file in `rules/` and a test case with a real log or event line to
+  `src/rules.test.ts`. Keep patterns specific, so they don't match healthy output.
+- **Send a pull request.**
+  1. Fork the repository and create a branch.
+  2. Make your change; keep it small and focused.
+  3. Run `npm run build && npm test`, and try it on a cluster (`examples/broken.yaml` helps).
+  4. Describe what changed and why in the pull request.
+
+Guidelines:
+
+- Keep the code small and the dependencies few; prefer a short, clear function over a new package.
+- Put logic that doesn't need the terminal in plain modules (like `src/ui/model.ts`) and test it.
+- unklog only reads from the cluster. Anything that changes the cluster must ask the user first.
+
+## License
+
+[Apache License 2.0](LICENSE)

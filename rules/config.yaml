@@ -1,0 +1,22 @@
+# Configuration the pod refers to but cannot get.
+- id: missing-config
+  title: Missing ConfigMap or Secret
+  sources: [status, events]
+  match:
+    - CreateContainerConfigError
+    - (configmap|secret) "[^"]+" not found
+    - couldn't find key \S+ in (ConfigMap|Secret)
+  why: The pod refers to a ConfigMap, Secret or key that doesn't exist in its namespace, so the container can't be created.
+  check:
+    - kubectl get configmap,secret -n <namespace>
+    - The names and keys in env/envFrom/volumes match exactly
+
+- id: rbac-forbidden
+  title: Kubernetes API access denied (RBAC)
+  match:
+    - 'is forbidden: User "system:serviceaccount'
+    - cannot (get|list|watch|create|update|patch|delete) resource
+  why: The pod's service account lacks a permission the application needs from the Kubernetes API.
+  check:
+    - serviceAccountName of the pod
+    - Role/ClusterRole bindings for that service account (kubectl auth can-i --as=system:serviceaccount:<ns>:<sa> ...)
