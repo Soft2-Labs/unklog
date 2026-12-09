@@ -157,7 +157,7 @@ like `connection-refused` have a low priority, so specific ones like `db-connect
 ## Development
 
 ```sh
-git clone https://github.com/soft2labs/unklog.git && cd unklog
+git clone https://github.com/Soft2-Labs/unklog.git && cd unklog
 npm install
 npm run build && node dist/cli.js <query>   # or: npm run dev (tsc --watch)
 npm test                                    # unit tests (node:test, no build needed)
@@ -192,7 +192,7 @@ The code is small on purpose. Its only dependencies are `ink`, `react`, `@kubern
 
 Contributions are welcome: bug reports, new issue rules, fixes and features.
 
-- **Report a bug or ask for a feature** by opening an [issue](https://github.com/soft2labs/unklog/issues). For bugs, include the unklog and
+- **Report a bug or ask for a feature** by opening an [issue](https://github.com/Soft2-Labs/unklog/issues). For bugs, include the unklog and
   Kubernetes versions, the command you ran, and what you saw (a screenshot helps).
 - **Add an issue rule.** Rules for common failures are the easiest and most useful contribution.
   Add it to the matching file in `rules/` and a test case with a real log or event line to

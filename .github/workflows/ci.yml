@@ -6,7 +6,7 @@
 #
 # npm publishing uses trusted publishing (OIDC): no npm token is stored in the repository.
 # Set up once on npmjs.com: package Settings → Trusted Publisher → GitHub Actions,
-# organization "soft2labs", repository "unklog", workflow "ci.yml".
+# organization "Soft2-Labs", repository "unklog", workflow "ci.yml".
 name: CI
 
 on:
