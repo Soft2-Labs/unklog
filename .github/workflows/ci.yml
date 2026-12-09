@@ -37,7 +37,7 @@ jobs:
           # A new branch has no "before" commit: check only the pushed commit.
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then range="$HEAD -1"; else range="$BASE..$HEAD"; fi
           pattern='^((feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([a-z0-9._-]+\))?!?: .+|Merge .+|Revert ".+")$'
-          bad=$(git log --format='%h %s' $range | grep -Ev "^[0-9a-f]+ ($pattern)" || true)
+          bad=$(git log --format='%s' $range | grep -Ev "$pattern" || true)
           if [ -n "$bad" ]; then
             echo "These commit messages don't follow Conventional Commits (type(scope): description):"
             echo "$bad"
