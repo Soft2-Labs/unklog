@@ -13,6 +13,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # run it by hand from the Actions tab
 
 permissions:
   contents: read
@@ -89,7 +90,7 @@ jobs:
   release:
     name: Release
     needs: [commits, scan]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # tags and GitHub releases
