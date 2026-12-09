@@ -184,6 +184,7 @@ The code is small on purpose. Its only dependencies are `ink`, `react`, `@kubern
 | `src/rules.ts` | loading rules and matching lines |
 | `src/actions.ts` | restarting pods |
 | `src/ui/` | Ink components; `model.ts` and `info.ts` hold the pure logic behind them |
+| `.github/workflows/ci.yml` | build, test, scan, release and publish pipeline |
 | `rules/` | built-in issue rules |
 | `examples/` | manifests for trying unklog |
 
@@ -200,13 +201,49 @@ Contributions are welcome: bug reports, new issue rules, fixes and features.
   1. Fork the repository and create a branch.
   2. Make your change; keep it small and focused.
   3. Run `npm run build && npm test`, and try it on a cluster (`examples/broken.yaml` helps).
-  4. Describe what changed and why in the pull request.
+  4. Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org) format (see below).
+  5. Describe what changed and why in the pull request.
+
+### Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`.
+CI checks every commit, and the types decide the next version:
+
+| Type | Use for | Version bump |
+| --- | --- | --- |
+| `feat` | a new feature | minor (0.**x**.0) |
+| `fix` | a bug fix | patch (0.0.**x**) |
+| `perf` | a performance improvement | patch |
+| `feat!`, `fix!`, or a `BREAKING CHANGE:` footer | an incompatible change | minor before 1.0, major after |
+| `docs`, `test`, `refactor`, `build`, `ci`, `chore`, `style`, `revert` | everything else | none |
+
+```text
+feat(rules): detect Kafka broker connection failures
+fix(logs): keep the scroll position when a container restarts
+docs: explain how to override a built-in rule
+```
 
 Guidelines:
 
 - Keep the code small and the dependencies few; prefer a short, clear function over a new package.
 - Put logic that doesn't need the terminal in plain modules (like `src/ui/model.ts`) and test it.
 - unklog only reads from the cluster. Anything that changes the cluster must ask the user first.
+
+## CI and releases
+
+Every push and pull request runs [the pipeline](.github/workflows/ci.yml): commit message check,
+build, tests, and a [Trivy](https://trivy.dev) scan for vulnerable dependencies, secrets and
+misconfigurations (HIGH and CRITICAL fail the build).
+
+Releases are automated with [release-please](https://github.com/googleapis/release-please):
+
+1. On every push to `main`, release-please opens or updates a **release pull request**. It contains
+   the next version, computed from the commit types, and the `CHANGELOG.md` entries.
+2. **Merging** that pull request tags the version, creates the GitHub release, and publishes the
+   package to npm.
+
+Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers): npm trusts
+the workflow itself, so no npm token is stored anywhere, and each version gets a provenance statement.
 
 ## License
 
