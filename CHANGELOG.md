@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Soft2-Labs/unklog/compare/v0.2.0...v0.3.0) (2026-12-10)
+
+
+### Features
+
+* add the unklog web page ([82bc64a](https://github.com/Soft2-Labs/unklog/commit/82bc64ab78fe8fa91bb7c7006d1591dfa695633e))
+
 ## [0.2.0](https://github.com/Soft2-Labs/unklog/compare/v0.1.1...v0.2.0) (2026-12-09)
 
 
