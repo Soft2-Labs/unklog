@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-url=${REPO_URL:-https://soft2-labs.github.io/unklog}
+url=${REPO_URL:-https://unklog.soft2.ai}
 site=build/site
 rm -rf "$site" && mkdir -p "$site/deb" "$site/rpm"
 sign() { gpg --batch --yes --pinentry-mode loopback --passphrase "${GPG_PASSPHRASE:-}" "$@"; }

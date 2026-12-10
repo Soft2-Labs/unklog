@@ -26,8 +26,7 @@
                 { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" },
                 { "type": "anyComponentStyle", "maximumWarning": "6kB", "maximumError": "10kB" }
               ],
-              "outputHashing": "all",
-              "baseHref": "/unklog/"
+              "outputHashing": "all"
             },
             "development": { "optimization": false, "extractLicenses": false, "sourceMap": true }
           },

@@ -24,20 +24,20 @@ npm install -g unklog        # installs the commands unklog and unk
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://soft2-labs.github.io/unklog/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/unklog.gpg
-echo "deb [signed-by=/etc/apt/keyrings/unklog.gpg] https://soft2-labs.github.io/unklog/deb ./" | sudo tee /etc/apt/sources.list.d/unklog.list
+curl -fsSL https://unklog.soft2.ai/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/unklog.gpg
+echo "deb [signed-by=/etc/apt/keyrings/unklog.gpg] https://unklog.soft2.ai/deb ./" | sudo tee /etc/apt/sources.list.d/unklog.list
 sudo apt update && sudo apt install unklog
 ```
 
 **Fedora, RHEL, Rocky, AlmaLinux** (dnf; the package includes its own Node.js):
 
 ```sh
-sudo curl -fsSLo /etc/yum.repos.d/unklog.repo https://soft2-labs.github.io/unklog/unklog.repo
+sudo curl -fsSLo /etc/yum.repos.d/unklog.repo https://unklog.soft2.ai/unklog.repo
 sudo dnf install unklog       # first install asks to trust the unklog signing key
 ```
 
 Packages are signed: apt checks the repository signature, and dnf checks both the repository and
-each package against the key at `https://soft2-labs.github.io/unklog/gpg.key`.
+each package against the key at `https://unklog.soft2.ai/gpg.key`.
 
 **Download**: `.deb` and `.rpm` files for amd64 and arm64 are attached to every
 [GitHub release](https://github.com/Soft2-Labs/unklog/releases), e.g. `sudo apt install ./unklog_<version>_amd64.deb`.

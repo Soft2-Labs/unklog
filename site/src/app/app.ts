@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import pkg from '../../../package.json';
 
 const repo = 'https://github.com/Soft2-Labs/unklog';
-const pages = 'https://soft2-labs.github.io/unklog';
+const pages = 'https://unklog.soft2.ai';
 
 interface Install {
   id: string;
