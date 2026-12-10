@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/Soft2-Labs/unklog/compare/v0.4.0...v0.4.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* report a --rules directory that does not exist instead of ignoring it ([c5c6578](https://github.com/Soft2-Labs/unklog/commit/c5c6578b61847ba27c0119813403a097caf93191))
+
 ## [0.4.0](https://github.com/Soft2-Labs/unklog/compare/v0.3.3...v0.4.0) (2026-12-10)
 
 
