@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Soft2-Labs/unklog/compare/v0.3.0...v0.3.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* serve the page and package repositories from unklog.soft2.ai ([9e30593](https://github.com/Soft2-Labs/unklog/commit/9e30593c17658066451b2be50070265b5b5e633e))
+
 ## [0.3.0](https://github.com/Soft2-Labs/unklog/compare/v0.2.0...v0.3.0) (2026-12-10)
 
 
