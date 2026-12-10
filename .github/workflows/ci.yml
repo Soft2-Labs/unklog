@@ -3,7 +3,8 @@
 # Every push and pull request is built, tested and scanned, and its commit messages are checked
 # against Conventional Commits. On main, release-please keeps a release pull request up to date;
 # merging it tags the version, creates the GitHub release, publishes the package to npm, attaches
-# standalone executables (Linux, macOS, Windows) and .deb and .rpm packages to the release, and
+# standalone executables (Linux, macOS, Windows) and .deb and .rpm packages to the release, opens the
+# Krew index pull request for the new version (krew-release-bot, from .krew.yaml), and
 # updates the web page and the apt and rpm repositories on GitHub Pages.
 #
 # The repositories are signed with the GPG key in the GPG_PRIVATE_KEY and GPG_PASSPHRASE secrets;
@@ -175,6 +176,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" build/bin/*.tar.gz build/bin/*.zip build/bin/*.sha256 --clobber
+
+  krew:
+    name: Krew index
+    needs: [release, executables] # the manifest's checksums come from the attached executables
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+      # Renders .krew.yaml for the tag and opens the version bump pull request in kubernetes-sigs/krew-index.
+      - uses: rajatjindal/krew-release-bot@c970b8a8f6dbc2f2285a26e3ae160903b87002c3 # v0.0.51
+        with:
+          krew_plugin_release_tag: ${{ needs.release.outputs.tag }} # this workflow runs on main, not on the tag
 
   packages:
     name: Linux packages
