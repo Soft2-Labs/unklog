@@ -111,6 +111,7 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          target-branch: main # not the repository's default branch, which can be changed
 
   publish:
     name: Publish to npm
