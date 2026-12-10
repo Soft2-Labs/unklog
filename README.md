@@ -7,6 +7,8 @@
 
 **A terminal tool that shows all of a pod's logs at a glance and tells you what's wrong and why.**
 
+![unklog finding a crash-looping pod, an OOM kill and a failing readiness probe](docs/unklog-demo.gif)
+
 Debugging a broken Kubernetes pod usually means a string of `kubectl logs`, `kubectl logs --previous`,
 `kubectl describe` and `kubectl get events` calls, then reading through all of it. unklog puts every
 container's logs and the pod's events on one screen, brings in the previous logs of containers that
