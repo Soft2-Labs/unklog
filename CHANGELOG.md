@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Soft2-Labs/unklog/compare/v0.3.3...v0.4.0) (2026-12-10)
+
+
+### Features
+
+* standalone executables for Linux, macOS and Windows ([209bfb9](https://github.com/Soft2-Labs/unklog/commit/209bfb987af2ace02a2549ad088009754b8d5634))
+
 ## [0.3.3](https://github.com/Soft2-Labs/unklog/compare/v0.3.2...v0.3.3) (2026-12-10)
 
 
