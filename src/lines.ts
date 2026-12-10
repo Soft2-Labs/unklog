@@ -27,6 +27,12 @@ export function logLine(raw: string, kind: Line['kind'], classify: Classify): Li
   return makeLine(m ? m[2]! : raw, kind, 'logs', classify, m?.[1]);
 }
 
+/**
+ * The kubelet answers a log request for a container instance it has already removed with this
+ * text, as if it were the log, instead of an error. Real lines carry a timestamp; this one doesn't.
+ */
+export const logsRemoved = (raw: string) => /^unable to retrieve container logs for \S+\s*$/.test(raw);
+
 /** Make RFC3339 timestamps with varying fraction digits compare correctly as strings. */
 export function normTs(ts: string): string {
   return ts.replace(/(?:\.(\d+))?Z$/, (_, frac: string = '') => `.${frac.padEnd(9, '0')}Z`);

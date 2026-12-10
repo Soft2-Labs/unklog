@@ -1,11 +1,12 @@
 import { Writable } from 'node:stream';
 import type { V1ContainerStatus } from '@kubernetes/client-node';
 import { type Kube, errorMessage } from './kube.ts';
-import { type Line, clock, logLine, makeLine, normTs } from './lines.ts';
+import { type Line, clock, logLine, logsRemoved, makeLine, normTs } from './lines.ts';
 import type { Classify } from './rules.ts';
 
 const MAX_LINES = 10_000;
 const RECONNECT_MS = 2000;
+const REMOVED = 'logs of this run are no longer kept by Kubernetes';
 
 export interface LogContext {
   kube: Kube;
@@ -106,7 +107,8 @@ class Stream {
       .readNamespacedPodLog({ namespace, name: pod, container, previous: true, timestamps: true, tailLines: tail, sinceSeconds })
       .catch(() => '');
     if (this.closed) return;
-    for (const raw of text.split('\n')) if (raw) this.push(logLine(raw, 'prev', classify));
+    if (logsRemoved(text)) this.info(REMOVED);
+    else for (const raw of text.split('\n')) if (raw) this.push(logLine(raw, 'prev', classify));
     const last = status.lastState?.terminated;
     const details = [
       `restart #${status.restartCount}`,
@@ -153,6 +155,7 @@ class Stream {
 
   private ingest(raw: string) {
     if (!raw || this.closed) return;
+    if (logsRemoved(raw)) return this.info(REMOVED);
     const line = logLine(raw, 'log', this.ctx.classify);
     if (this.resumeAfter && line.ts && normTs(line.ts) <= normTs(this.resumeAfter)) return;
     this.resumeAfter = undefined;
