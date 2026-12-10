@@ -180,7 +180,9 @@ jobs:
   krew:
     name: Krew index
     needs: [release, executables] # the manifest's checksums come from the attached executables
-    if: needs.release.outputs.created == 'true'
+    # Runs even when an executables job fails (e.g. no macOS runner): the manifest only lists Linux and
+    # Windows, and the bot stops if one of their archives is missing from the release.
+    if: ${{ !cancelled() && needs.release.outputs.created == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
