@@ -39,6 +39,7 @@ export function loadRules(extraDirs: string[] = []): Rule[] {
   const byId = new Map<string, Rule>();
   const embedded = Object.entries(EMBEDDED ?? {}).sort(([a], [b]) => a.localeCompare(b));
   for (const [file, text] of embedded) for (const rule of parseRules(text, file)) byId.set(rule.id, rule);
+  for (const dir of extraDirs) if (!existsSync(dir)) throw new Error(`--rules: no directory "${dir}"`);
   for (const dir of [BUILTIN_DIR, USER_DIR, ...extraDirs]) {
     if (!dir) continue;
     for (const rule of readDir(dir)) byId.set(rule.id, rule);

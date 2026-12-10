@@ -48,3 +48,7 @@ test('parseRules applies defaults and validates', () => {
   assert.throws(() => parseRules('- id: x\n  title: X'), /match/);
   assert.throws(() => parseRules('id: x'), /list/);
 });
+
+test('a missing --rules directory is an error', () => {
+  assert.throws(() => loadRules(['/no/such/unklog-rules']), /--rules: no directory "\/no\/such\/unklog-rules"/);
+});
