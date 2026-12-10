@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/Soft2-Labs/unklog/compare/v0.3.2...v0.3.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* show a note instead of the kubelet's message when a run's logs are gone ([724a433](https://github.com/Soft2-Labs/unklog/commit/724a4335b8d64d6a2d99c38ea85db2b24a314b7c))
+
 ## [0.3.2](https://github.com/Soft2-Labs/unklog/compare/v0.3.1...v0.3.2) (2026-12-10)
 
 
