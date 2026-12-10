@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/Soft2-Labs/unklog/compare/v0.3.1...v0.3.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* add search and link-preview metadata to the web page ([ad10e3c](https://github.com/Soft2-Labs/unklog/commit/ad10e3cdfbcfd16da55613c04fd2ab77eedeff5f))
+
 ## [0.3.1](https://github.com/Soft2-Labs/unklog/compare/v0.3.0...v0.3.1) (2026-12-10)
 
 

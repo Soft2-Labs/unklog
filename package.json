@@ -1,6 +1,6 @@
 {
   "name": "unklog",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Debug Kubernetes pods at a glance: every container log side by side, previous logs, events, and automatic issue hints.",
   "keywords": [
     "kubernetes",
