@@ -3,7 +3,7 @@
 # Every push and pull request is built, tested and scanned, and its commit messages are checked
 # against Conventional Commits. On main, release-please keeps a release pull request up to date;
 # merging it tags the version, creates the GitHub release, publishes the package to npm, attaches
-# .deb and .rpm packages to the release and updates the apt and rpm repositories on GitHub Pages.
+# .deb and .rpm packages to the release and updates the web page and the apt and rpm repositories on GitHub Pages.
 #
 # The repositories are signed with the GPG key in the GPG_PRIVATE_KEY and GPG_PASSPHRASE secrets;
 # without them, the packages are still built and attached to the release (rpm files unsigned).
@@ -60,6 +60,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Build the web page
+        run: npm ci --prefix site && npm run build --prefix site
 
   test:
     name: Test
@@ -175,6 +177,11 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils createrepo-c
           ./packaging/repo.sh
           echo "built=true" >> "$GITHUB_OUTPUT"
+      - name: Add the web page to the site
+        if: steps.repositories.outputs.built == 'true'
+        run: |
+          npm ci --prefix site && npm run build --prefix site
+          cp -r site/dist/. build/site/
       - if: steps.repositories.outputs.built == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
