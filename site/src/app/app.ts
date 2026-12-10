@@ -8,6 +8,8 @@ interface Install {
   id: string;
   label: string;
   note: string;
+  /** Optional link at the end of the note. */
+  link?: { text: string; href: string };
   command: string;
 }
 
@@ -41,6 +43,18 @@ export class App {
       command: [`sudo curl -fsSLo /etc/yum.repos.d/unklog.repo ${pages}/unklog.repo`, 'sudo dnf install unklog'].join(
         '\n',
       ),
+    },
+    {
+      id: 'download',
+      label: 'download',
+      note: 'Linux, macOS · nothing else to install ·',
+      link: { text: 'Windows and all files', href: `${repo}/releases/latest` },
+      // Picks the archive for this system: linux or darwin, x64 or arm64.
+      command: [
+        `v=${pkg.version}; t=$(uname -s | tr A-Z a-z)-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')`,
+        `curl -fsSL ${repo}/releases/download/v$v/unklog-$v-$t.tar.gz | tar -xz`,
+        'sudo install unklog-$v-$t/unklog /usr/local/bin/ && sudo ln -sf unklog /usr/local/bin/unk',
+      ].join('\n'),
     },
   ];
 

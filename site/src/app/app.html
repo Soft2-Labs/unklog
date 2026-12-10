@@ -42,7 +42,12 @@
           {{ install.label }}
         </button>
       }
-      <span class="note">{{ selected().note }}</span>
+      <span class="note"
+        >{{ selected().note }}
+        @if (selected().link; as link) {
+          <a [href]="link.href">{{ link.text }}</a>
+        }
+      </span>
     </div>
     <div class="command">
       <pre><code>@for (line of selected().command.split('\n'); track $index) {<span class="line"><span class="prompt" aria-hidden="true">$</span><span class="text">{{ line }}</span></span>}</code></pre>
