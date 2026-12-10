@@ -4,7 +4,7 @@
   "description": "unklog's web page: an Angular app prerendered to static files (SSG).",
   "scripts": {
     "start": "ng serve",
-    "build": "ng build"
+    "build": "ng build && rm -f dist/index.csr.html dist/prerendered-routes.json"
   },
   "dependencies": {
     "@angular/common": "^22.3.0",
