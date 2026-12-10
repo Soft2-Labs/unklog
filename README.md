@@ -41,6 +41,19 @@ sudo dnf install unklog       # first install asks to trust the unklog signing k
 Packages are signed: apt checks the repository signature, and dnf checks both the repository and
 each package against the key at `https://unklog.soft2.ai/gpg.key`.
 
+**Standalone executable** (Linux, macOS, Windows; nothing else to install): download the archive for
+your system from the [latest release](https://github.com/Soft2-Labs/unklog/releases/latest), unpack it
+and put `unklog` (`unklog.exe` on Windows) on your `PATH`:
+
+```sh
+# e.g. Linux x64; also linux-arm64, darwin-arm64 (Apple silicon), darwin-x64 and windows-x64 (.zip)
+curl -fsSL https://github.com/Soft2-Labs/unklog/releases/download/v<version>/unklog-<version>-linux-x64.tar.gz | tar -xz
+sudo install unklog-*-linux-x64/unklog /usr/local/bin/ && sudo ln -sf unklog /usr/local/bin/unk
+```
+
+Each archive has a `.sha256` file next to it. On macOS, a file downloaded with a browser is quarantined:
+run `xattr -d com.apple.quarantine unklog` once, or download it with `curl`.
+
 **Download**: `.deb` and `.rpm` files for amd64 and arm64 are attached to every
 [GitHub release](https://github.com/Soft2-Labs/unklog/releases), e.g. `sudo apt install ./unklog_<version>_amd64.deb`.
 

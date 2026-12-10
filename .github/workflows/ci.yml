@@ -1,9 +1,10 @@
-# build → test → scan → release → publish (npm) + Linux packages (.deb/.rpm, apt and rpm repositories)
+# build → test → scan → release → publish (npm) + executables + Linux packages (.deb/.rpm, apt and rpm repositories)
 #
 # Every push and pull request is built, tested and scanned, and its commit messages are checked
 # against Conventional Commits. On main, release-please keeps a release pull request up to date;
 # merging it tags the version, creates the GitHub release, publishes the package to npm, attaches
-# .deb and .rpm packages to the release and updates the web page and the apt and rpm repositories on GitHub Pages.
+# standalone executables (Linux, macOS, Windows) and .deb and .rpm packages to the release, and
+# updates the web page and the apt and rpm repositories on GitHub Pages.
 #
 # The repositories are signed with the GPG key in the GPG_PRIVATE_KEY and GPG_PASSPHRASE secrets;
 # without them, the packages are still built and attached to the release (rpm files unsigned).
@@ -62,6 +63,14 @@ jobs:
       - run: npm run build
       - name: Build the web page
         run: npm ci --prefix site && npm run build --prefix site
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Build the Linux executable
+        run: |
+          bun scripts/compile.ts linux-x64
+          tar -xzf build/bin/unklog-*-linux-x64.tar.gz -C build/bin
+          build/bin/unklog-*-linux-x64/unklog --version
 
   test:
     name: Test
@@ -132,6 +141,40 @@ jobs:
           package-manager-cache: false # never cache dependencies in release builds
       - run: npm ci
       - run: npm publish # builds and tests again first (prepublishOnly)
+
+  executables:
+    name: Executables (${{ matrix.os }})
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            targets: linux-x64 linux-arm64 windows-x64
+          - os: macos-latest # Bun signs macOS executables only when building on macOS
+            targets: darwin-arm64 darwin-x64
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # attach the executables to the GitHub release
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: npm ci
+      - run: bun scripts/compile.ts ${{ matrix.targets }}
+      - name: Attach the executables to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" build/bin/*.tar.gz build/bin/*.zip build/bin/*.sha256 --clobber
 
   packages:
     name: Linux packages

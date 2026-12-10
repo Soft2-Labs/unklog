@@ -27,13 +27,18 @@ export interface Hit {
 
 export type Classify = (source: Source, text: string) => Hit | undefined;
 
-/** Built-in rules: next to the code (npm package, source checkout), else where the .deb/.rpm installs them. */
-const BUILTIN_DIR = [fileURLToPath(new URL('../rules/', import.meta.url)), '/usr/share/unklog/rules'].find(existsSync);
+/** Built-in rules (file name → YAML) compiled into a standalone executable by scripts/compile.ts. */
+declare const UNKLOG_RULES: Record<string, string> | undefined;
+const EMBEDDED = typeof UNKLOG_RULES === 'object' ? UNKLOG_RULES : undefined;
+/** Otherwise: next to the code (npm package, source checkout), else where the .deb/.rpm installs them. */
+const BUILTIN_DIR = EMBEDDED ? undefined : [fileURLToPath(new URL('../rules/', import.meta.url)), '/usr/share/unklog/rules'].find(existsSync);
 const USER_DIR = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'unklog', 'rules');
 
 /** Load built-in rules, then user rules, then extra dirs; a later rule with the same id replaces an earlier one. */
 export function loadRules(extraDirs: string[] = []): Rule[] {
   const byId = new Map<string, Rule>();
+  const embedded = Object.entries(EMBEDDED ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  for (const [file, text] of embedded) for (const rule of parseRules(text, file)) byId.set(rule.id, rule);
   for (const dir of [BUILTIN_DIR, USER_DIR, ...extraDirs]) {
     if (!dir) continue;
     for (const rule of readDir(dir)) byId.set(rule.id, rule);
