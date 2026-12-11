@@ -23,6 +23,11 @@ export class SetupError extends Error {
   }
 }
 
+/** Expand a leading ~ the shell left alone, as in --kubeconfig=~/x. */
+export function expandHome(path: string): string {
+  return path === '~' || path.startsWith('~/') ? homedir() + path.slice(1) : path;
+}
+
 /** Where credentials come from, in kubectl's order: --kubeconfig, $KUBECONFIG, ~/.kube/config, in-cluster. */
 export function kubeconfigSource(file?: string): string | undefined {
   if (file) return file;

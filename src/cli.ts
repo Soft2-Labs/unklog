@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { type Where, connectionHelp } from './help.ts';
-import { connect, errorMessage, kubeconfigSource } from './kube.ts';
+import { connect, errorMessage, expandHome, kubeconfigSource } from './kube.ts';
 import { classifier, loadRules } from './rules.ts';
 import { spin } from './spinner.ts';
 import { findTargets } from './targets.ts';
@@ -70,8 +70,9 @@ async function main() {
   if (!Number.isInteger(tail) || tail < 0) throw new Error(`invalid --tail "${values.tail}"`);
   const sinceSeconds = values.since ? parseDuration(values.since) : undefined;
   const classify = classifier(loadRules(values.rules));
-  Object.assign(where, { source: kubeconfigSource(values.kubeconfig), context: values.context });
-  const kube = connect({ kubeconfig: values.kubeconfig, context: values.context });
+  const kubeconfig = values.kubeconfig && expandHome(values.kubeconfig);
+  Object.assign(where, { source: kubeconfigSource(kubeconfig), context: values.context });
+  const kube = connect({ kubeconfig, context: values.context });
   Object.assign(where, { context: kube.context, server: kube.server });
 
   const targets = await spin(`connecting to ${kube.context}`, findTargets(kube, query, values.namespace));
