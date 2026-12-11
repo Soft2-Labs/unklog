@@ -5,6 +5,8 @@ import { type Line, clock, logLine, logsRemoved, makeLine, normTs } from './line
 import type { Classify } from './rules.ts';
 
 const MAX_LINES = 10_000;
+/** Lines asked for each time the user scrolls past the oldest line loaded. */
+const EARLIER_CHUNK = 2000;
 const RECONNECT_MS = 2000;
 const REMOVED = 'logs of this run are no longer kept by Kubernetes';
 
@@ -35,9 +37,17 @@ export const streamKey = (s: { pod: string; container: string }) => `${s.pod}/${
 export class LogHub {
   private streams = new Map<string, Stream>();
   private ctx: LogContext;
+  /** Changes whenever any stream's lines change, so a render can tell its lines are stale. */
+  version = 0;
 
   constructor(ctx: LogContext) {
-    this.ctx = ctx;
+    this.ctx = {
+      ...ctx,
+      onChange: () => {
+        this.version++;
+        ctx.onChange();
+      },
+    };
   }
 
   /** Start, keep or stop streams so that exactly `specs` are streamed. */
@@ -58,6 +68,14 @@ export class LogHub {
     return this.streams.get(key)?.lines ?? [];
   }
 
+  /**
+   * When line `index` of stream `key` is the oldest loaded line of its run, load older lines
+   * before it. `onInsert` is told where they went, in the same tick as the lines change.
+   */
+  loadEarlier(key: string, index: number, onInsert: (at: number, count: number) => void): void {
+    this.streams.get(key)?.loadEarlier(index, onInsert);
+  }
+
   close(): void {
     this.sync([]);
   }
@@ -68,9 +86,24 @@ function generation({ status }: StreamSpec): string {
   return `${status?.restartCount ?? 0}:${state}`;
 }
 
+/** The lines of one container run, and whether they reach back to its first line. */
+interface Run {
+  lines: Line[];
+  complete: boolean;
+  /** Older lines were loaded on request, so the run is never trimmed. */
+  expanded: boolean;
+}
+
+const newRun = (): Run => ({ lines: [], complete: false, expanded: false });
+
 class Stream {
-  readonly lines: Line[] = [];
   readonly generation: string;
+  /** Previous run, the restart separator, then the current run. */
+  private prev = newRun();
+  private sep: Line[] = [];
+  private cur = newRun();
+  private cache?: Line[];
+  private loading = false;
   private ctx: LogContext;
   private spec: StreamSpec;
   private closed = false;
@@ -84,6 +117,10 @@ class Stream {
     this.spec = spec;
     this.generation = generation(spec);
     this.start().catch((err) => this.info(`logs unavailable: ${errorMessage(err)}`));
+  }
+
+  get lines(): Line[] {
+    return (this.cache ??= [...this.prev.lines, ...this.sep, ...this.cur.lines]);
   }
 
   close(): void {
@@ -107,8 +144,14 @@ class Stream {
       .readNamespacedPodLog({ namespace, name: pod, container, previous: true, timestamps: true, tailLines: tail, sinceSeconds })
       .catch(() => '');
     if (this.closed) return;
-    if (logsRemoved(text)) this.info(REMOVED);
-    else for (const raw of text.split('\n')) if (raw) this.push(logLine(raw, 'prev', classify));
+    if (logsRemoved(text)) {
+      this.prev.complete = true;
+      this.info(REMOVED, this.prev);
+    } else {
+      const lines = parse(text, 'prev', classify);
+      this.prev.complete = lines.length < tail;
+      for (const line of lines) this.push(line, this.prev);
+    }
     const last = status.lastState?.terminated;
     const details = [
       `restart #${status.restartCount}`,
@@ -118,7 +161,8 @@ class Stream {
       last?.finishedAt && `at ${clock(new Date(last.finishedAt).toISOString())}`,
       last?.message,
     ];
-    this.push(makeLine(`── ${details.filter(Boolean).join(' · ')} ──`, 'sep', 'status', classify));
+    this.sep = [makeLine(`── ${details.filter(Boolean).join(' · ')} ──`, 'sep', 'status', classify)];
+    this.changed();
   }
 
   /** Current logs; when `follow`, keep the stream open and reconnect where it left off. */
@@ -155,21 +199,74 @@ class Stream {
 
   private ingest(raw: string) {
     if (!raw || this.closed) return;
-    if (logsRemoved(raw)) return this.info(REMOVED);
+    if (logsRemoved(raw)) return this.info(REMOVED, this.cur);
     const line = logLine(raw, 'log', this.ctx.classify);
     if (this.resumeAfter && line.ts && normTs(line.ts) <= normTs(this.resumeAfter)) return;
     this.resumeAfter = undefined;
     this.lastTs = line.ts ?? this.lastTs;
-    this.push(line);
+    this.push(line, this.cur);
   }
 
-  private info(text: string) {
-    if (!this.closed) this.push(makeLine(text, 'info', 'status', this.ctx.classify));
+  private info(text: string, run = this.cur) {
+    if (!this.closed) this.push(makeLine(text, 'info', 'status', this.ctx.classify), run);
   }
 
-  private push(line: Line) {
-    this.lines.push(line);
-    if (this.lines.length > MAX_LINES * 1.2) this.lines.splice(0, this.lines.length - MAX_LINES);
+  private push(line: Line, run: Run) {
+    run.lines.push(line);
+    if (!run.expanded && run.lines.length > MAX_LINES * 1.2) {
+      run.lines.splice(0, run.lines.length - MAX_LINES);
+      run.complete = false;
+    }
+    this.changed();
+  }
+
+  private changed() {
+    this.cache = undefined;
     this.ctx.onChange();
   }
+
+  /** See LogHub.loadEarlier. */
+  loadEarlier(index: number, onInsert: (at: number, count: number) => void): void {
+    const prevStart = 0;
+    const curStart = this.prev.lines.length + this.sep.length;
+    const run = index === curStart && this.cur.lines.length ? this.cur : index === prevStart && this.prev.lines.length ? this.prev : undefined;
+    if (!run || run.complete || this.loading || this.closed) return;
+    this.loading = true;
+    this.fetchEarlier(run)
+      .then((earlier) => {
+        if (this.closed || !earlier.length) return;
+        run.lines.unshift(...earlier);
+        run.expanded = true;
+        this.cache = undefined;
+        onInsert(run === this.cur ? curStart : prevStart, earlier.length);
+        this.ctx.onChange();
+      })
+      .catch(() => {})
+      .finally(() => (this.loading = false));
+  }
+
+  /** Lines of `run` older than its oldest loaded line; marks the run complete when they reach its start. */
+  private async fetchEarlier(run: Run): Promise<Line[]> {
+    const { namespace, pod, container } = this.spec;
+    const { kube, sinceSeconds, classify } = this.ctx;
+    const tailLines = run.lines.length + EARLIER_CHUNK;
+    const previous = run === this.prev;
+    const text = await kube.core.readNamespacedPodLog({ namespace, name: pod, container, previous, timestamps: true, tailLines, sinceSeconds });
+    const fetched = parse(text, previous ? 'prev' : 'log', classify);
+    if (fetched.length < tailLines) run.complete = true;
+    const oldest = run.lines.find((l) => l.kind !== 'info');
+    if (!oldest) return [];
+    const at = fetched.findIndex((l) => l.ts === oldest.ts && l.text === oldest.text);
+    if (at >= 0) return fetched.slice(0, at);
+    // The oldest line is gone (log rotated): keep what is older than it.
+    return oldest.ts ? fetched.filter((l) => l.ts && normTs(l.ts) < normTs(oldest.ts!)) : [];
+  }
+}
+
+function parse(text: string, kind: Line['kind'], classify: Classify): Line[] {
+  if (logsRemoved(text)) return [];
+  return text
+    .split('\n')
+    .filter(Boolean)
+    .map((raw) => logLine(raw, kind, classify));
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Line } from '../lines.ts';
 import { normTs } from '../lines.ts';
-import { arrange, findLine, layoutRows } from './model.ts';
+import { arrange, findLine, layoutRows, thumb } from './model.ts';
 
 const lines = (...texts: string[]): Line[] => texts.map((text) => ({ text, kind: 'log' }));
 
@@ -37,13 +37,21 @@ test('arrange builds a near-square grid limited by width', () => {
   assert.deepEqual(arrange([1, 2], 'rows', 200), [[1], [2]]);
 });
 
+test('thumb keeps a fixed size and moves with the scroll position', () => {
+  assert.deepEqual(thumb(0, 10, 100, 10), [0, 2]);
+  assert.deepEqual(thumb(90, 10, 100, 10), [8, 10]);
+  assert.deepEqual(thumb(45, 10, 100, 10), [4, 6]);
+  assert.deepEqual(thumb(45, 10, 5000, 10), [0, 2]);
+  assert.deepEqual(thumb(0, 3, 100, 4), [0, 1]);
+});
+
 test('normTs makes timestamps comparable', () => {
   assert.ok(normTs('2024-01-01T00:00:00.1Z') > normTs('2024-01-01T00:00:00.09Z'));
   assert.equal(normTs('2024-01-01T00:00:00Z'), '2024-01-01T00:00:00.000000000Z');
 });
 
 import type { V1ContainerStatus, V1Pod } from '@kubernetes/client-node';
-import { defaultPanelIds, pack } from './model.ts';
+import { defaultPanelIds, pack, workloadPanelIds } from './model.ts';
 
 type State = V1ContainerStatus['state'];
 const status = (name: string, state: State, extra: Partial<V1ContainerStatus> = {}): V1ContainerStatus =>
@@ -86,4 +94,13 @@ test('defaultPanelIds: unschedulable pod shows events only', () => {
 
 test('pack fills lines up to the width', () => {
   assert.deepEqual(pack(['aaa', 'bb', 'cccc'], (s) => s.length, 5), [['aaa', 'bb'], ['cccc']]);
+});
+
+test('workloadPanelIds opens one pod panel, and events unless the workload is fully up', () => {
+  const named = (name: string, apps: V1ContainerStatus[]) => ({ ...pod('Running', [], apps), metadata: { name } });
+  const crash = status('app', { waiting: { reason: 'CrashLoopBackOff' } }, { restartCount: 3 });
+  const ok = (n: string) => named(n, [status('app', running, { ready: true })]);
+  assert.deepEqual(workloadPanelIds([named('a', [crash, status('side', running)]), ok('b')], false), ['a/app', 'events']);
+  assert.deepEqual(workloadPanelIds(['a', 'b', 'c'].map(ok), true), ['a/app']);
+  assert.deepEqual(workloadPanelIds([], true), ['events']);
 });

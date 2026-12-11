@@ -25,6 +25,8 @@ test('built-in rules recognise common failures', () => {
     ['events', '⚠ Unhealthy Liveness probe failed: HTTP probe failed with statuscode: 500', 'liveness-probe'],
     ['status', 'waiting: CreateContainerConfigError — secret "db-creds" not found', 'missing-config'],
     ['logs', 'panic: runtime error: invalid memory address or nil pointer dereference', 'app-crash'],
+    ['logs', 'Exception in thread "main" java.lang.NullPointerException: Cannot invoke "String.length()" because "s" is null', 'java-npe'],
+    ['logs', 'ERROR [http-nio-8080-exec-3] java.lang.NullPointerException', 'java-npe'],
     ['logs', "Error: EACCES: permission denied, open '/data/x'", 'permission-denied'],
     ['logs', 'Error: listen EADDRINUSE: address already in use :::3000', 'port-in-use'],
   ];

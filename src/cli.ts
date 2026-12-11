@@ -21,7 +21,7 @@ Usage
 Examples
   unklog api                  pods whose name contains "api", in any namespace
   unklog -n prod api          the same, in namespace prod
-  unklog deploy/api           a deployment (switch pods with p, all pods side by side with a)
+  unklog deploy/api           a deployment (each pod is in the panels menu; R rollout restart, S scale)
   unklog sts/postgres -n data a statefulset
 
 Flags

@@ -20,7 +20,7 @@ export function useWatch<R extends Resource>(kube: Kube, resource: R | undefined
   return state;
 }
 
-/** A LogHub for the component's lifetime, plus a counter that changes (at most every frame) when lines arrive. */
+/** A LogHub for the component's lifetime, re-rendering (at most every frame) when lines arrive. */
 export function useLogHub(ctx: Omit<LogContext, 'onChange'>): [LogHub, number] {
   const [tick, setTick] = useState(0);
   const [hub] = useState(() => {

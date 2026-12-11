@@ -1,4 +1,4 @@
-import type { V1Pod } from '@kubernetes/client-node';
+import { PatchStrategy, type V1Pod, setHeaderOptions } from '@kubernetes/client-node';
 import type { Kube } from './kube.ts';
 import { type Target, findTargets } from './targets.ts';
 
@@ -25,4 +25,21 @@ export async function owningDeployment(kube: Kube, pod: V1Pod): Promise<Target |
   const deployment = replicaSet.metadata?.ownerReferences?.find((o) => o.kind === 'Deployment');
   if (!deployment) return undefined;
   return (await findTargets(kube, `deploy/${deployment.name}`, namespace)).find((t) => t.name === deployment.name);
+}
+
+const mergePatch = setHeaderOptions('Content-Type', PatchStrategy.MergePatch);
+
+/** Replace a workload's pods gradually, like `kubectl rollout restart`: change an annotation of the pod template. */
+export async function rolloutRestart(kube: Kube, target: Target): Promise<void> {
+  const annotations = { 'kubectl.kubernetes.io/restartedAt': new Date().toISOString() };
+  const request = { name: target.name, namespace: target.namespace, body: { spec: { template: { metadata: { annotations } } } } };
+  if (target.kind === 'deployment') await kube.apps.patchNamespacedDeployment(request, mergePatch);
+  else if (target.kind === 'statefulset') await kube.apps.patchNamespacedStatefulSet(request, mergePatch);
+}
+
+/** Set a workload's number of replicas, like `kubectl scale`. */
+export async function scale(kube: Kube, target: Target, replicas: number): Promise<void> {
+  const request = { name: target.name, namespace: target.namespace, body: { spec: { replicas } } };
+  if (target.kind === 'deployment') await kube.apps.patchNamespacedDeploymentScale(request, mergePatch);
+  else if (target.kind === 'statefulset') await kube.apps.patchNamespacedStatefulSetScale(request, mergePatch);
 }

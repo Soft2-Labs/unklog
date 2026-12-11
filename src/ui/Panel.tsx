@@ -1,6 +1,6 @@
 import { Box, Text } from 'ink';
 import { type Line, clock } from '../lines.ts';
-import type { PanelData, Row } from './model.ts';
+import { type PanelData, type Row, thumb } from './model.ts';
 
 interface Props {
   panel: PanelData;
@@ -16,6 +16,8 @@ interface Props {
 }
 
 export function Panel({ panel, label, rows, width, height, focused, paused, timestamps, mark, search }: Props) {
+  // A scrollbar on the left shows where the view is; always there, so the text doesn't shift when scrolling.
+  const bar = rows.length ? thumb(rows[0]!.index, rows.at(-1)!.index - rows[0]!.index + 1, panel.lines.length, height - 3) : undefined;
   return (
     <Box flexDirection="column" width={width} height={height} borderStyle={focused ? 'bold' : 'round'} borderColor={focused ? 'cyanBright' : 'white'} overflow="hidden">
       <Box justifyContent="space-between">
@@ -24,7 +26,7 @@ export function Panel({ panel, label, rows, width, height, focused, paused, time
             {' '}{label} {panel.title}{' '}
           </Text>
           <Text color={panel.color}> {panel.state}</Text>
-          {paused && <Text color="yellow"> ⏸ paused (f to follow)</Text>}
+          {paused && <Text color="yellow"> ⏸ paused</Text>}
         </Text>
         {/* A full-width Ｘ fills two cells: about square in a terminal, with the X centred. */}
         <Text backgroundColor="red" color="whiteBright" bold>
@@ -33,19 +35,35 @@ export function Panel({ panel, label, rows, width, height, focused, paused, time
       </Box>
       {rows.length === 0 && height > 3 && <Text> no logs yet</Text>}
       {rows.map((row, i) => (
-        <RowView key={i} row={row} timestamps={timestamps} marked={row.index === mark} search={search} />
+        <RowView key={i} row={row} timestamps={timestamps} marked={row.index === mark} search={search} bar={bar && (i >= bar[0] && i < bar[1] ? 'thumb' : 'track')} />
       ))}
+      {paused && (
+        <Box position="absolute" bottom={0} right={0}>
+          <Text color="yellowBright" bold> b </Text>
+          <Text color="yellow">↓ bottom </Text>
+        </Box>
+      )}
     </Box>
   );
 }
 
 const KIND_COLOR: Record<Line['kind'], string | undefined> = { log: undefined, prev: undefined, sep: 'cyan', info: 'yellow' };
 
-function RowView({ row, timestamps, marked, search }: { row: Row; timestamps: boolean; marked: boolean; search?: RegExp }) {
+interface RowProps {
+  row: Row;
+  timestamps: boolean;
+  marked: boolean;
+  search?: RegExp;
+  bar?: 'thumb' | 'track';
+}
+
+function RowView({ row, timestamps, marked, search, bar }: RowProps) {
   const { line } = row;
   const severity = line.hit && (line.hit.rule.severity === 'error' ? 'red' : 'yellow');
   return (
     <Text wrap="truncate-end">
+      {bar === 'thumb' && <Text color="cyanBright">┃</Text>}
+      {bar === 'track' && <Text dimColor>│</Text>}
       <Text color={severity ?? 'cyan'}>{marked ? '›' : severity ? '▌' : ' '}</Text>
       {timestamps && <Text color="blueBright">{row.offset === 0 ? clock(line.ts) : ' '.repeat(8)} </Text>}
       <Text color={KIND_COLOR[line.kind]} italic={line.kind === 'info'}>

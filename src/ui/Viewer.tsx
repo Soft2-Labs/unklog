@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Text, useApp, useInput, useWindowSize } from 'ink';
+import { Box, type Key, Text, useApp, useInput, useWindowSize } from 'ink';
 import type { V1Pod } from '@kubernetes/client-node';
-import { cannotRestart, owningDeployment, restartPod } from '../actions.ts';
+import { cannotRestart, owningDeployment, restartPod, rolloutRestart, scale } from '../actions.ts';
 import { type Kube, errorMessage } from '../kube.ts';
 import type { Line } from '../lines.ts';
 import type { Classify } from '../rules.ts';
 import { type Target, podHealthy } from '../targets.ts';
-import { Header, IssueBar, KeyBar, type Mode, ORANGE, PanelMenu, PodStrip, footerHints, packHints } from './Bars.tsx';
+import { Header, IssueBar, KeyBar, type Mode, ORANGE, PanelMenu, footerHints, menuLines, packHints } from './Bars.tsx';
 import { Help } from './Dialogs.tsx';
 import { INFO_ID, infoPanel } from './info.ts';
 import { useLogHub, useWatch } from './hooks.ts';
 import {
-  type Layout, type PanelData, EVENTS_ID, arrange, containerPanels, containersOf, defaultPanelIds, eventsPanel, findIssues, findLine, layoutRows, streamSpecs,
+  type Layout, type PanelData, EVENTS_ID, arrange, containerPanels, defaultPanelIds, eventsPanel, findIssues, findLine, layoutRows, streamSpecs,
+  workloadPanelIds,
 } from './model.ts';
 import { Panel } from './Panel.tsx';
 
@@ -34,22 +35,22 @@ interface State {
   timestamps: boolean;
   layout: Layout;
   dialog?: 'help';
-  /** Pod waiting for the user to confirm its restart. */
-  confirm?: string;
+  /** An action waiting for the user to confirm it. */
+  confirm?: Confirm;
   /** One-line message shown until the next key. */
   notice?: { text: string; color: string };
   /** Index of the issue ] and [ jumped to last. */
   issue: number;
   editing: boolean;
   query: string;
-  pod?: string;
-  allPods: boolean;
-  container?: string;
   /** Per panel: first line shown, or undefined to follow the end. */
   tops: Record<string, number | undefined>;
   /** Per panel: line selected by a jump or search. */
   marks: Record<string, number | undefined>;
 }
+
+/** Restart one pod, rollout-restart the workload, or scale it (`replicas` is what the user typed so far). */
+type Confirm = { kind: 'restart'; pod: string } | { kind: 'rollout' } | { kind: 'scale'; replicas: string };
 
 const LAYOUTS: Layout[] = ['grid', 'rows', 'columns'];
 const RESET_VIEW = { open: undefined, focusId: undefined, full: false, tops: {}, marks: {} } satisfies Partial<State>;
@@ -59,9 +60,11 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
   const { exit } = useApp();
   const { columns, rows: termRows } = useWindowSize();
   const [s, setState] = useState<State>({
-    full: false, wrap: false, timestamps: true, layout: 'grid', issue: -1, editing: false, query: '', allPods: false, tops: {}, marks: {},
+    full: false, wrap: false, timestamps: true, layout: 'grid', issue: -1, editing: false, query: '', tops: {}, marks: {},
   });
   const set = (patch: Partial<State>) => setState((prev) => ({ ...prev, ...patch }));
+  /** Change state from its latest value, so keys that arrive faster than renders (a held key) all count. */
+  const update = (change: (prev: State) => Partial<State>) => setState((prev) => ({ ...prev, ...change(prev) }));
 
   const isPod = target.kind === 'pod';
   const podSelector = isPod ? { fieldSelector: `metadata.name=${target.name}` } : { labelSelector: target.selector };
@@ -70,50 +73,56 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
   const workloads = useWatch(kube, isPod ? undefined : target.kind === 'deployment' ? 'deployments' : 'statefulsets', target.namespace, {
     fieldSelector: `metadata.name=${target.name}`,
   });
-  const [hub, tick] = useLogHub({ kube, classify, tail, sinceSeconds });
+  const [hub] = useLogHub({ kube, classify, tail, sinceSeconds });
 
-  // Pods unhealthy first and terminating last; the selected pod, or every pod in "all pods" mode.
-  const sorted = useMemo(() => {
+  // Pods unhealthy first and terminating last.
+  const viewPods = useMemo(() => {
     const rank = (p: V1Pod) => (p.metadata?.deletionTimestamp ? 2 : podHealthy(p) ? 1 : 0);
     return [...pods.items].sort((a, b) => rank(a) - rank(b) || a.metadata!.name!.localeCompare(b.metadata!.name!));
   }, [pods.items]);
-  const selected = sorted.find((p) => p.metadata!.name === s.pod) ?? sorted[0];
-  const containerNames = sorted[0] ? containersOf(sorted[0]).map((c) => c.name) : [];
-  const container = s.container ?? containersOf(sorted[0] ?? {}).find((c) => !c.init)?.name;
-  const viewPods = useMemo(() => (s.allPods ? sorted : selected ? [selected] : []), [sorted, selected, s.allPods]);
 
   // Stream every container in the menu, open or not, so issues are found in closed panels too.
-  const specs = useMemo(() => streamSpecs(viewPods, s.allPods ? container : undefined), [viewPods, s.allPods, container]);
+  const specs = useMemo(() => streamSpecs(viewPods), [viewPods]);
   useEffect(() => hub.sync(specs), [hub, specs]);
 
   // Every panel that can be shown (listed in the menu), and the ones that are open.
   const sources = useMemo<PanelData[]>(() => {
     const lines = (key: string) => hub.lines(key);
-    // Short pod label: "api-7d9f8b6c4-x2kqp" → "x2kqp", "db-0" → "0".
-    const short = (pod: V1Pod) => pod.metadata!.name!.replace(`${target.name}-`, '').split('-').pop();
+    // A workload's panels are labelled by pod: "api-7d9f8b6c4-x2kqp" → "x2kqp"; statefulset pods keep their name ("db-0").
+    const label = (pod: V1Pod) => (isPod ? undefined : target.kind === 'statefulset' ? pod.metadata!.name! : pod.metadata!.name!.split('-').pop());
     const owns = (name: string) => !isPod && (name === target.name || name.startsWith(`${target.name}-`));
     return [
-      ...viewPods.flatMap((pod) => containerPanels(pod, lines, classify, s.allPods ? { only: container, label: short(pod) } : {})),
+      ...viewPods.flatMap((pod) => containerPanels(pod, lines, classify, { label: label(pod) })),
       eventsPanel(events.items, viewPods, owns, classify, !isPod),
     ];
-  }, [tick, viewPods, events.items, s.allPods, container]);
+  }, [hub.version, viewPods, events.items]);
   const issues = useMemo(() => findIssues(sources), [sources]);
   const info = infoPanel(target, workloads.items[0], viewPods, issues, sources);
   const panels = [...sources, info];
   const eventsAlert = !!sources.at(-1)?.alert;
-  const openIds = new Set(s.open ?? (s.allPods ? panels.map((p) => p.id) : selected ? defaultPanelIds(selected, eventsAlert) : [EVENTS_ID]));
+  const workload = workloads.items[0];
+  // A workload is fully up when it has all its replicas ready and every pod is healthy.
+  const ready = (workload?.status?.readyReplicas ?? 0) >= (workload?.spec?.replicas ?? 1) && viewPods.every(podHealthy);
+  const fullyUp = (workloads.loaded ? ready : viewPods.every(podHealthy)) && viewPods.length > 0;
+  const defaults = isPod ? (viewPods[0] ? defaultPanelIds(viewPods[0], eventsAlert) : [EVENTS_ID]) : workloadPanelIds(viewPods, fullyUp);
+  const openIds = new Set(s.open ?? defaults);
   const visible = panels.filter((p) => openIds.has(p.id));
   const keys = new Map(panels.map((p, i) => [p.id, p.id === EVENTS_ID ? 'e' : p.id === INFO_ID ? 'i' : i < 9 ? String(i + 1) : '']));
 
 
-  const focused = visible.find((p) => p.id === s.focusId) ?? visible[0];
-  const mode: Mode = s.editing ? 'search' : s.confirm ? 'confirm' : (s.dialog ?? (s.full ? 'full' : 'grid'));
-  // The pod r restarts: the focused container's pod, else the selected pod.
-  const restartable = viewPods.find((p) => focused?.id.startsWith(`${p.metadata!.name}/`)) ?? selected;
+  /** The focused panel for a state: the one chosen last, else the first one open. */
+  const focusIn = (state: State) => visible.find((p) => p.id === state.focusId) ?? visible[0];
+  const focused = focusIn(s);
+  /** The pod r restarts from a panel: the panel's pod; for a single pod, that pod whatever is focused. */
+  const podOf = (panel?: PanelData) => viewPods.find((p) => panel?.id.startsWith(`${p.metadata!.name}/`)) ?? (isPod ? viewPods[0] : undefined);
+  const mode: Mode = s.editing ? 'search' : s.confirm?.kind === 'scale' ? 'scale' : s.confirm ? 'confirm' : (s.dialog ?? (s.full ? 'full' : 'grid'));
+  const restartable = podOf(focused);
+  const kindName = `${target.kind}/${target.name}`;
   const footer = packHints(footerHints(mode), columns);
+  const menu = menuLines(panels, keys, columns);
 
-  // Layout: header bars, the panel grid (or one fullscreen panel), then search line, issues, rule and keys.
-  const headerHeight = isPod ? 4 : 5;
+  // Layout: header, panel menu, the panel grid (or one fullscreen panel), then search line, issues, rule and keys.
+  const headerHeight = 1 + 2 + menu.length;
   const bottomHeight = (s.editing || s.confirm || s.notice ? 1 : 0) + 2 + footer.length;
   const bodyHeight = Math.max(4, termRows - headerHeight - bottomHeight);
   const grid = s.full && focused ? [[focused]] : arrange(visible, s.layout, columns);
@@ -122,12 +131,24 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
       const base = Math.floor(columns / row.length);
       const width = base + (c === row.length - 1 ? columns % row.length : 0);
       const height = Math.floor(bodyHeight / grid.length) + (r === grid.length - 1 ? bodyHeight % grid.length : 0);
-      const textWidth = width - 3 - (s.timestamps && !panel.plain ? 9 : 0);
+      // Borders (2), the severity marker (1) and the scrollbar (1), then the timestamp column.
+      const textWidth = width - 4 - (s.timestamps && !panel.plain ? 9 : 0);
       const rows = layoutRows(panel.lines, s.tops[panel.id], height - 3, textWidth, s.wrap);
       return { panel, width, height, rows, row: r, center: base * c + width / 2 };
     }),
   );
   const view = boxes.find((b) => b.panel === focused);
+
+  // A panel scrolled to its oldest loaded line loads older ones, keeping the same lines on screen.
+  const atTop = JSON.stringify(boxes.filter((b) => s.tops[b.panel.id] !== undefined && b.rows[0]).map((b) => [b.panel.id, b.rows[0]!.index]));
+  useEffect(() => {
+    for (const [id, index] of JSON.parse(atTop) as [string, number][]) {
+      hub.loadEarlier(id, index, (at, count) => {
+        const shift = (by: Record<string, number | undefined>) => (by[id] !== undefined && by[id]! >= at ? { ...by, [id]: by[id]! + count } : by);
+        setState((prev) => ({ ...prev, tops: shift(prev.tops), marks: shift(prev.marks) }));
+      });
+    }
+  }, [hub, atTop]);
 
   const search = s.query ? new RegExp(escapeRegExp(s.query), 'gi') : undefined;
   const matcher = (query: string) => (l: Line) => !!query && l.text.toLowerCase().includes(query.toLowerCase());
@@ -139,17 +160,25 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
     const open = panels.filter((p) => (p.id === id ? opening : openIds.has(p.id))).map((p) => p.id);
     set({ open, focusId: opening ? id : s.focusId === id ? undefined : s.focusId, full: opening ? s.full : false });
   };
-  /** Focus a neighbouring panel: left/right in reading order, up/down to the closest panel in that row. */
-  const move = (dRow: number, dCol: number) => {
-    if (!view) return;
-    if (dCol) {
-      const i = visible.indexOf(view.panel);
-      return set({ focusId: visible[(i + dCol + visible.length) % visible.length]!.id });
-    }
-    const candidates = boxes.filter((b) => b.row === view.row + dRow);
-    const best = candidates.sort((a, b) => Math.abs(a.center - view.center) - Math.abs(b.center - view.center))[0];
-    if (best) set({ focusId: best.panel.id });
+  /** A panel's key: open it, or focus it if it is open, or close it if it is focused. */
+  const pick = (id: string) => {
+    if (openIds.has(id) && focused?.id !== id) set({ focusId: id, full: s.full });
+    else toggle(id);
   };
+  /** Focus a neighbouring panel: left/right in reading order, up/down to the closest panel in that row. */
+  const move = (dRow: number, dCol: number) =>
+    update((prev) => {
+      // From the latest focus, so moves pressed faster than renders all count.
+      const from = boxes.find((b) => b.panel === focusIn(prev));
+      if (!from) return {};
+      if (dCol) {
+        const i = visible.indexOf(from.panel);
+        return { focusId: visible[(i + dCol + visible.length) % visible.length]!.id };
+      }
+      const candidates = boxes.filter((b) => b.row === from.row + dRow);
+      const best = candidates.sort((a, b) => Math.abs(a.center - from.center) - Math.abs(b.center - from.center))[0];
+      return best ? { focusId: best.panel.id } : {};
+    });
   /** Open and focus panel `id`, and show line `index` a third of the way down, marked. */
   const jump = (id: string, index: number, patch: Partial<State> = {}) => {
     const height = view ? view.height - 3 : bodyHeight;
@@ -171,44 +200,86 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
     const index = findLine(view.panel.lines, from, dir, test);
     if (index !== undefined) jump(view.panel.id, index);
   };
+  /** Scroll the focused panel by `delta` lines; reaching the end follows it again. */
   const scroll = (delta: number) => {
     if (!view) return;
     const { panel, rows } = view;
-    const top = s.tops[panel.id];
-    const atEnd = (rows.at(-1)?.index ?? 0) >= panel.lines.length - 1;
-    if (delta > 0 && (top === undefined || atEnd)) return set({ tops: { ...s.tops, [panel.id]: undefined } });
-    set({ tops: { ...s.tops, [panel.id]: Math.max(0, (top ?? rows[0]?.index ?? 0) + delta) } });
+    const id = panel.id;
+    const first = rows[0]?.index ?? 0;
+    const span = (rows.at(-1)?.index ?? 0) - first;
+    // Near the end the rows start above `top` (filled from above), so start from what is on screen.
+    const lastTop = Math.max(0, panel.lines.length - 1 - span);
+    update((prev) => {
+      const top = Math.min(prev.tops[id] ?? first, lastTop) + delta;
+      const follow = delta > 0 && (prev.tops[id] === undefined || top >= lastTop);
+      return { tops: { ...prev.tops, [id]: follow ? undefined : Math.max(0, top) } };
+    });
+  };
+  /** Back to the end of the focused panel, following it. */
+  const bottom = () => {
+    if (!view) return;
+    const id = view.panel.id;
+    update((prev) => ({ tops: { ...prev.tops, [id]: undefined }, marks: { ...prev.marks, [id]: undefined } }));
   };
   /** Pause the focused panel where it is, or follow its end again. */
   const toggleFollow = () => {
     if (!view) return;
     const id = view.panel.id;
-    const following = s.tops[id] === undefined;
-    set({ tops: { ...s.tops, [id]: following ? (view.rows[0]?.index ?? 0) : undefined }, marks: { ...s.marks, [id]: undefined } });
+    const first = view.rows[0]?.index ?? 0;
+    update((prev) => ({ tops: { ...prev.tops, [id]: prev.tops[id] === undefined ? first : undefined }, marks: { ...prev.marks, [id]: undefined } }));
   };
-  const restart = async (pod: V1Pod) => {
-    const name = pod.metadata!.name;
-    set({ confirm: undefined, notice: { text: `restarting ${name}…`, color: 'yellow' } });
+  /**
+   * Run a confirmed action and report how it went. A workload's pods change afterwards, so its
+   * view goes back to the default panels, which follow the new pods.
+   */
+  const act = async (start: string, run: () => Promise<string | void>, done: string, failed: string) => {
+    set({ confirm: undefined, notice: { text: start, color: 'yellow' } });
     try {
-      await restartPod(kube, pod);
-      const deployment = isPod ? await owningDeployment(kube, pod).catch(() => undefined) : undefined;
-      if (deployment) return onTarget(deployment);
-      set({ notice: { text: `pod ${name} deleted; its controller is starting a new one`, color: 'green' } });
+      const message = await run();
+      set({ ...(isPod ? {} : RESET_VIEW), notice: { text: message ?? done, color: 'green' } });
     } catch (err) {
-      set({ notice: { text: `restart of ${name} failed: ${errorMessage(err)}`, color: 'red' } });
+      set({ notice: { text: `${failed}: ${errorMessage(err)}`, color: 'red' } });
     }
   };
-  const switchPod = (dir: number) => {
-    const next = sorted[(sorted.indexOf(selected!) + dir + sorted.length) % sorted.length];
-    if (next) set({ ...RESET_VIEW, pod: next.metadata!.name });
+  const restart = (pod: V1Pod) => {
+    const name = pod.metadata!.name;
+    void act(`restarting pod ${name}…`, async () => {
+      await restartPod(kube, pod);
+      const deployment = isPod ? await owningDeployment(kube, pod).catch(() => undefined) : undefined;
+      if (deployment) onTarget(deployment);
+    }, `pod ${name} deleted; its controller is starting a new one`, `restart of pod ${name} failed`);
   };
+  /** Ask to restart the focused panel's pod, or say why it can't be. */
+  const askRestart = () =>
+    update((prev) => {
+      // The pod of the panel focused now, even if the screen hasn't caught up with the last key yet.
+      const pod = podOf(focusIn(prev));
+      if (!pod) return { notice: { text: 'focus a pod panel (its key is in the panels menu) to restart that pod', color: 'yellow' } };
+      const name = pod.metadata!.name!;
+      const why = cannotRestart(pod);
+      return why ? { notice: { text: `can't restart ${name}: ${why}`, color: 'red' } } : { confirm: { kind: 'restart', pod: name } };
+    });
 
-  useInput((input, key) => {
-    if (s.confirm) {
-      const pod = viewPods.find((p) => p.metadata!.name === s.confirm);
-      if (input === 'y' && pod) void restart(pod);
-      else set({ confirm: undefined });
+  const handleKey = (input: string, key: Key) => {
+    const c = s.confirm;
+    if (c?.kind === 'scale') {
+      if (key.return && c.replicas) {
+        const replicas = Number(c.replicas);
+        void act(`scaling ${kindName} to ${replicas}…`, () => scale(kube, target, replicas), `${kindName} scaled to ${replicas} replicas`, `scaling ${kindName} failed`);
+      } else if (key.escape) set({ confirm: undefined });
+      else if (key.backspace || key.delete) set({ confirm: { ...c, replicas: c.replicas.slice(0, -1) } });
+      else if (/^\d+$/.test(input) && c.replicas.length + input.length <= 4) set({ confirm: { ...c, replicas: String(Number(c.replicas + input)) } });
       return;
+    }
+    if (c) {
+      const pod = c.kind === 'restart' ? viewPods.find((p) => p.metadata!.name === c.pod) : undefined;
+      if (input === 'y' && pod) return restart(pod);
+      if (input === 'y' && c.kind === 'rollout') {
+        return void act(`restarting ${kindName}…`, () => rolloutRestart(kube, target), `rollout restart of ${kindName} started: its pods are being replaced`, `rollout restart of ${kindName} failed`);
+      }
+      // Any other key cancels, and still does its own job (d moves on, r asks again for the focused pod).
+      set({ confirm: undefined });
+      if (key.escape || input === 'y') return;
     }
     if (s.notice) set({ notice: undefined });
     if (s.editing) {
@@ -230,47 +301,47 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
     const byKey = input ? panels.find((p) => keys.get(p.id) === input) : undefined;
     if (input === 'q') exit();
     else if (input === '?') set({ dialog: 'help' });
-    else if (byKey) toggle(byKey.id);
+    else if (byKey) pick(byKey.id);
     else if (input === 'x' && focused) toggle(focused.id);
     else if (key.escape) set(s.full ? { full: false } : { query: '', marks: {} });
     else if (key.return) set({ full: !s.full });
-    else if ((key.tab && key.shift) || key.leftArrow) move(0, -1);
-    else if (key.tab || key.rightArrow) move(0, 1);
-    else if (key.upArrow) s.full ? scroll(-1) : move(-1, 0);
-    else if (key.downArrow) s.full ? scroll(1) : move(1, 0);
-    else if (input === 'k') scroll(-1);
-    else if (input === 'j') scroll(1);
-    else if (key.pageUp || (key.ctrl && input === 'u')) scroll(-page);
-    else if (key.pageDown || (key.ctrl && input === 'd')) scroll(page);
+    else if ((key.tab && key.shift) || input === 'a') move(0, -1);
+    else if (key.tab || (input === 'd' && !key.ctrl)) move(0, 1);
+    else if (input === 'w') move(-1, 0);
+    else if (input === 's') move(1, 0);
+    else if (key.upArrow || input === 'k') scroll(-1);
+    else if (key.downArrow || input === 'j') scroll(1);
+    else if (key.leftArrow || key.pageUp || (key.ctrl && input === 'u')) scroll(-page);
+    else if (key.rightArrow || key.pageDown || (key.ctrl && input === 'd')) scroll(page);
+    else if (input === 'b') bottom();
     else if (input === 'f') toggleFollow();
-    else if (input === 'r' && restartable) {
-      const name = restartable.metadata!.name;
-      const why = cannotRestart(restartable);
-      set(why ? { notice: { text: `can't restart ${name}: ${why}`, color: 'red' } } : { confirm: name });
-    }
+    else if (input === 'r') askRestart();
+    else if (!isPod && input === 'R') set({ confirm: { kind: 'rollout' } });
+    else if (!isPod && input === 'S') set({ confirm: { kind: 'scale', replicas: '' } });
     else if (input === '/') set({ editing: true, query: '' });
     else if (input === 'n' || input === 'N') s.query && findNext(input === 'n' ? 1 : -1, matches);
     else if ((input === ']' || input === '[') && issues.length) {
       const i = (s.issue + (input === ']' ? 1 : -1) + issues.length) % issues.length;
       jump(issues[i]!.panelId, issues[i]!.index, { issue: i });
     }
-    else if (input === 'w') set({ wrap: !s.wrap });
+    else if (input === 'W') set({ wrap: !s.wrap });
     else if (input === 't') set({ timestamps: !s.timestamps });
     else if (input === 'l') set({ layout: LAYOUTS[(LAYOUTS.indexOf(s.layout) + 1) % LAYOUTS.length]! });
-    else if (!isPod && (input === 'p' || input === 'P')) switchPod(input === 'p' ? 1 : -1);
-    else if (!isPod && input === 'a') set({ ...RESET_VIEW, allPods: !s.allPods });
-    else if (!isPod && input === 'c' && s.allPods) {
-      set({ ...RESET_VIEW, container: containerNames[(containerNames.indexOf(container ?? '') + 1) % containerNames.length] });
-    }
+  };
+  useInput((input, key) => {
+    // Letters typed while a render is busy arrive together as one string; outside text entry, take them one by one.
+    const typing = s.editing || s.confirm?.kind === 'scale';
+    if (!typing && input.length > 1 && !key.ctrl && !key.meta && /^[\x21-\x7e]+$/.test(input)) {
+      for (const ch of input) handleKey(ch, { ...key, shift: /[A-Z]/.test(ch) });
+    } else handleKey(input, key);
   });
 
   const errors = [pods.error && `pods: ${pods.error}`, events.error && `events: ${events.error}`].filter(Boolean);
 
   return (
     <Box flexDirection="column" height={termRows}>
-      <Header target={target} pods={sorted} loaded={pods.loaded} restart={!!restartable} />
-      {!isPod && <PodStrip pods={sorted} loaded={pods.loaded} selected={selected} allPods={s.allPods} container={container} />}
-      <PanelMenu panels={panels} keys={keys} open={openIds} focusedId={focused?.id} />
+      <Header target={target} pods={viewPods} loaded={pods.loaded} restart={restartable?.metadata!.name} />
+      <PanelMenu lines={menu} keys={keys} open={openIds} focusedId={focused?.id} />
       {s.dialog === 'help' ? (
         <Help height={bodyHeight} workload={!isPod} />
       ) : visible.length === 0 ? (
@@ -311,10 +382,27 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
       {s.confirm && (
         <Text wrap="truncate-end">
           <Text backgroundColor={ORANGE} color="black" bold>
-            {' ⟳ '}
+            {s.confirm.kind === 'scale' ? ' ⇅ ' : ' ⟳ '}
           </Text>
-          <Text bold> Restart pod {s.confirm}?</Text> It will be deleted and its controller starts a new one.{' '}
-          <Text bold color="yellowBright">y</Text> yes, any other key cancels
+          {s.confirm.kind === 'restart' && (
+            <Text>
+              <Text bold> Restart pod {s.confirm.pod}?</Text> Only this pod is deleted; its controller starts a new one.{' '}
+              <Text bold color="yellowBright">y</Text> yes, any other key cancels
+            </Text>
+          )}
+          {s.confirm.kind === 'rollout' && (
+            <Text>
+              <Text bold> Rollout restart {kindName}?</Text> All its pods are replaced, a few at a time.{' '}
+              <Text bold color="yellowBright">y</Text> yes, any other key cancels
+            </Text>
+          )}
+          {s.confirm.kind === 'scale' && (
+            <Text>
+              <Text bold> Scale {kindName}</Text> (now {workload?.spec?.replicas ?? '?'} replicas) to: <Text color="yellow">{s.confirm.replicas}█</Text>
+              {s.confirm.replicas === '0' && <Text color={ORANGE}> stops every pod</Text>}{'  '}
+              <Text bold color="yellowBright">enter</Text> scale  <Text bold color="yellowBright">esc</Text> cancel
+            </Text>
+          )}
         </Text>
       )}
       {s.notice && !s.confirm && <Text color={s.notice.color} wrap="truncate-end"> {s.notice.text}</Text>}

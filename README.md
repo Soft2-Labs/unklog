@@ -96,7 +96,7 @@ context…), it says what went wrong and which context, server and kubeconfig it
 This is what a crash-looping pod looks like:
 
 ```
- unklog  prod/api   ● CrashLoopBackOff   ↻ 55   4h    ⟳  r
+ unklog  prod/api   ● CrashLoopBackOff   ↻ 55   4h   r restart pod
 ╭──────────────────────────────────────────────────────────────────────────────────────╮
 │ PANELS │  1 init:migrate ✓  │  2 app ✖  │  3 proxy ✓  │  e events ●  │  i info ✖     │
 ╰──────────────────────────────────────────────────────────────────────────────────────╯
@@ -114,8 +114,8 @@ This is what a crash-looping pod looks like:
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛╰──────────────────────────────────────────╯
  ISSUES  ✖ Database connection failed app·prev:3   ✖ Container keeps crashing (CrashLoo…
 ────────────────────────────────────────────────────────────────────────────────────────
- ← ↑ ↓ → tab move between panels  j k scroll  enter fullscreen  f follow on/off
- 1-9 e i open/close panel  / search  ? help  q quit
+ ↑ ↓ ← → scroll  w a s d move between panels  enter fullscreen  f follow on/off
+ 1-9 e i open/focus/close panel  / search  ? help  q quit
 ```
 
 ## Features
@@ -133,10 +133,10 @@ This is what a crash-looping pod looks like:
   of a crashing pod, the unfinished init containers of a pod that is initialising.
 - **Pod and workload info.** Node and IPs, QoS class, images, ports, resources, replicas, strategy,
   revision and failing conditions in one panel.
-- **Deployments and statefulsets.** Switch between pods, or see the same container of all pods side by side.
+- **Deployments and statefulsets.** Every pod is in the panels menu: open any of them side by side.
 - **Find pods by part of their name.** In any namespace, with a picker when several match.
-- **Restart a pod.** Asks first, then deletes the pod so its controller starts a new one.
-- **Works like kubectl.** Same kubeconfig, contexts and credentials. Only reads, except for a restart you confirm.
+- **Restart a pod, roll out, scale.** Restart the focused pod, rollout-restart or scale a deployment or statefulset. Each asks first.
+- **Works like kubectl.** Same kubeconfig, contexts and credentials. Only reads, except for a restart or scale you confirm.
 
 ## What you see
 
@@ -147,6 +147,7 @@ This is what a crash-looping pod looks like:
 | initialising | the init containers that haven't finished |
 | starting | the first container and events |
 | not ready or not scheduled | the containers that aren't ready, and events |
+| deployment or statefulset | one panel of the least healthy pod, and events unless every replica is ready |
 
 The defaults follow the pod until you open or close a panel yourself. The menu bar at the top
 lists every panel with its key; the bottom of the screen shows the detected issues and the
@@ -156,17 +157,19 @@ essential keys. Press `?` for all keys.
 
 | Key | |
 | --- | --- |
-| `←` `↑` `↓` `→`, `tab` | move between panels (in fullscreen: `↑` `↓` scroll, `←` `→` switch panel) |
-| `1`–`9`, `e`, `i` | open / close a container panel, the events panel, the info panel |
+| `↑` `↓` (`k` `j`) | scroll a line; scrolling up pauses following and shows a scrollbar on the left, and at the top older lines are loaded |
+| `←` `→` (`pgup` `pgdn`) | scroll a page |
+| `b` | back to the bottom, following again |
+| `w` `a` `s` `d`, `tab` | move between panels (in fullscreen: `a` `d` switch panel) |
+| `1`–`9`, `e`, `i` | a container panel, the events panel, the info panel: opens it, focuses it if it is open, closes it if it is focused |
 | `x` | close the focused panel |
 | `enter` | fullscreen the panel; `esc` goes back |
-| `j` `k`, `pgup` `pgdn` | scroll; scrolling up pauses following |
 | `f` | follow on / off |
 | `/`, `n`, `N` | search (while typing: `tab`/`↓` next match, `shift-tab`/`↑` previous); next / previous match |
 | `]`, `[` | jump to the next / previous issue |
-| `w`, `t`, `l` | wrap lines, timestamps, layout (grid, rows, columns) |
-| `p` `P`, `a`, `c` | workloads: switch pod, all pods side by side, pick container |
-| `r` | restart the pod (the orange ⟳ button): asks first, then deletes it so its controller starts a new one |
+| `W`, `t`, `l` | wrap lines, timestamps, layout (grid, rows, columns) |
+| `r` | restart the focused panel's pod, and only that pod (the orange `r restart pod` in the header): asks first, then deletes it so its controller starts a new one |
+| `R`, `S` | deployments and statefulsets: rollout restart (the orange `R rollout` in the header); scale to the number of replicas you type. Both ask first |
 | `?`, `q` | help, quit |
 
 ## Issue rules

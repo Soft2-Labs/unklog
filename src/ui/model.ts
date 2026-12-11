@@ -79,11 +79,18 @@ export function defaultPanelIds(pod: V1Pod, eventsAlert: boolean): string[] {
   return [...first.map(id), EVENTS_ID];
 }
 
-export function streamSpecs(pods: V1Pod[], only?: string): StreamSpec[] {
+/**
+ * Panels to open for a workload's pods (sorted unhealthy first): one panel of the first pod, the
+ * one it would open first on its own, and events unless the workload is fully up.
+ */
+export function workloadPanelIds(pods: V1Pod[], fullyUp: boolean): string[] {
+  const first = pods[0] ? defaultPanelIds(pods[0], false).filter((id) => id !== EVENTS_ID).slice(0, 1) : [];
+  return [...first, ...(fullyUp && first.length ? [] : [EVENTS_ID])];
+}
+
+export function streamSpecs(pods: V1Pod[]): StreamSpec[] {
   return pods.flatMap((pod) =>
-    containersOf(pod)
-      .filter((c) => !only || c.name === only)
-      .map((c) => ({ namespace: pod.metadata!.namespace!, pod: pod.metadata!.name!, container: c.name, status: c.status })),
+    containersOf(pod).map((c) => ({ namespace: pod.metadata!.namespace!, pod: pod.metadata!.name!, container: c.name, status: c.status })),
   );
 }
 
@@ -92,18 +99,18 @@ export function containerPanels(
   pod: V1Pod,
   lines: (key: string) => Line[],
   classify: Classify,
-  opts: { only?: string; label?: string } = {},
+  opts: { label?: string } = {},
 ): PanelData[] {
   const podName = pod.metadata!.name!;
-  return containersOf(pod)
-    .filter((c) => !opts.only || c.name === opts.only)
-    .map(({ name, init, status }) => {
+  const containers = containersOf(pod);
+  return containers.map(({ name, init, status }) => {
       const { state, color, detail } = describe(status, init);
       const key = streamKey({ pod: podName, container: name });
       const extra = detail ? [makeLine(detail, 'info', 'status', classify)] : [];
       return {
         id: key,
-        title: [opts.label, init ? `init:${name}` : name].filter(Boolean).join(' · '),
+        // A labelled pod with a single container is shown by its label alone.
+        title: opts.label && containers.length === 1 ? opts.label : [opts.label, init ? `init:${name}` : name].filter(Boolean).join(' · '),
         state,
         color,
         lines: [...lines(key), ...extra],
@@ -235,6 +242,7 @@ export function layoutRows(lines: Line[], top: number | undefined, height: numbe
     return rows;
   };
   const rows: Row[] = [];
+  if (top !== undefined) top = Math.max(0, Math.min(top, lines.length - 1));
   let start = top ?? lines.length;
   if (top !== undefined) {
     for (let i = top; i < lines.length && rows.length < height; i++) rows.push(...toRows(i));
@@ -265,4 +273,15 @@ export function location(issue: Issue, panels: PanelData[]): string {
   const panel = panels.find((p) => p.id === issue.panelId);
   const prev = panel?.lines[issue.index]?.kind === 'prev' ? '·prev' : '';
   return `${panel?.title ?? issue.panelId}${prev}:${issue.index + 1}`;
+}
+
+/**
+ * The scrollbar thumb for a panel `height` rows high showing `shown` of `total` lines from line `first`:
+ * rows [start, end). The thumb has a fixed size; only its position moves.
+ */
+export function thumb(first: number, shown: number, total: number, height: number): [number, number] {
+  const size = Math.min(height, height >= 8 ? 2 : 1);
+  const progress = total > shown ? Math.min(1, first / (total - shown)) : 1;
+  const start = Math.round(progress * (height - size));
+  return [start, start + size];
 }
