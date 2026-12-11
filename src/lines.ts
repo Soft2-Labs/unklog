@@ -10,7 +10,8 @@ export interface Line {
 
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g;
 const CONTROL = /[\x00-\x08\x0b-\x1f\x7f]/g;
-const TIMESTAMP = /^(\d{4}-\d\d-\d\dT\S+Z) (.*)$/s;
+// RFC3339 in UTC ("…Z") or, from some container runtimes, with the node's offset ("…+02:00").
+const TIMESTAMP = /^(\d{4}-\d\d-\d\dT\S+(?:Z|[+-]\d\d:\d\d)) (.*)$/s;
 
 export function sanitize(text: string): string {
   return text.replace(ANSI, '').replace(/\t/g, '    ').replace(CONTROL, '');
@@ -33,9 +34,13 @@ export function logLine(raw: string, kind: Line['kind'], classify: Classify): Li
  */
 export const logsRemoved = (raw: string) => /^unable to retrieve container logs for \S+\s*$/.test(raw);
 
-/** Make RFC3339 timestamps with varying fraction digits compare correctly as strings. */
+/** Make RFC3339 timestamps with varying fraction digits and offsets compare correctly as strings (UTC, 9 digits). */
 export function normTs(ts: string): string {
-  return ts.replace(/(?:\.(\d+))?Z$/, (_, frac: string = '') => `.${frac.padEnd(9, '0')}Z`);
+  const m = /^([^.]+?)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/.exec(ts);
+  if (!m) return ts;
+  const seconds = new Date(`${m[1]}${m[3]}`);
+  if (isNaN(+seconds)) return ts;
+  return `${seconds.toISOString().slice(0, 19)}.${(m[2] ?? '').padEnd(9, '0').slice(0, 9)}Z`;
 }
 
 export function clock(ts?: string): string {
