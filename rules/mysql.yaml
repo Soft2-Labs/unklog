@@ -1,0 +1,24 @@
+# MySQL and MariaDB server logs. Connection and authentication errors are in network.yaml.
+- id: mysql-innodb-lock
+  title: MySQL data files locked by another server
+  priority: 10
+  sources: [logs]
+  match:
+    - Unable to lock \./(ibdata1|ib_logfile\d|mysql\.ibd|#innodb)
+    - do not already have another mysqld process using the same InnoDB data
+  why: Another mysqld or mariadbd holds the lock on the same data files. Two pods mount the same volume, typically during a rolling update of a Deployment or while the old pod is still terminating, or a lock survived on a network file system.
+  check:
+    - Other pods mounting the same PVC (kubectl get pods -o wide, kubectl describe pvc)
+    - Use a StatefulSet, or strategy Recreate for a Deployment
+    - Stale locks on NFS or other shared storage
+
+- id: mysql-host-blocked
+  title: MySQL host blocked after connection errors
+  priority: 15
+  sources: [logs]
+  match: [Host '\S+' is blocked because of many connection errors]
+  why: The server blocks a client host after max_connect_errors interrupted connections in a row. TCP health checks from a load balancer or probe, or connections dropped by the network, count as errors, and every pod behind the same address is blocked at once.
+  check:
+    - Unblock with FLUSH HOSTS (MariaDB, MySQL < 8.0.23) or TRUNCATE TABLE performance_schema.host_cache
+    - TCP probes against the MySQL port; prefer an exec probe with mysqladmin ping
+    - Raise max_connect_errors if the errors are expected

@@ -29,6 +29,20 @@ test('built-in rules recognise common failures', () => {
     ['logs', 'ERROR [http-nio-8080-exec-3] java.lang.NullPointerException', 'java-npe'],
     ['logs', "Error: EACCES: permission denied, open '/data/x'", 'permission-denied'],
     ['logs', 'Error: listen EADDRINUSE: address already in use :::3000', 'port-in-use'],
+    ['logs', 'Exception in thread "main" java.lang.OutOfMemoryError: Java heap space', 'java-out-of-memory'],
+    ['logs', 'Exception in thread "main" java.lang.NoClassDefFoundError: org/slf4j/LoggerFactory', 'java-class-mismatch'],
+    ['logs', 'Error: LinkageError occurred while loading main class App\n\tjava.lang.UnsupportedClassVersionError: App has been compiled by a more recent version of the Java Runtime (class file version 65.0)', 'java-class-mismatch'],
+    ['logs', 'initdb: error: directory "/var/lib/postgresql/data" exists but is not empty', 'postgres-data-dir'],
+    ['logs', '2026-12-11 10:00:00.000 UTC [1] FATAL:  database files are incompatible with server', 'postgres-data-dir'],
+    ['logs', 'ERROR:  could not resize shared memory segment "/PostgreSQL.1234" to 8388608 bytes: No space left on device', 'postgres-shared-memory'],
+    ['logs', '2026-12-11T10:00:00.000000Z 1 [ERROR] [MY-012574] [InnoDB] Unable to lock ./ibdata1 error: 11', 'mysql-innodb-lock'],
+    ['logs', "ERROR 1129 (HY000): Host '10.244.1.7' is blocked because of many connection errors; unblock with 'mariadb-admin flush-hosts'", 'mysql-host-blocked'],
+    ['logs', '2026/12/11 10:00:00 [emerg] 1#1: host not found in upstream "api:8080" in /etc/nginx/conf.d/default.conf:12', 'nginx-emerg'],
+    ['logs', 'nginx: [emerg] bind() to 0.0.0.0:80 failed (13: Permission denied)', 'nginx-emerg'],
+    ['logs', '2026/12/11 10:00:00 [error] 29#29: *1 connect() failed (111: Connection refused) while connecting to upstream, client: 10.244.0.1, upstream: "http://10.244.1.5:8080/"', 'nginx-upstream'],
+    ['logs', 'AH00526: Syntax error on line 52 of /usr/local/apache2/conf/httpd.conf:', 'apache-startup'],
+    ['logs', '(98)Address already in use: AH00072: make_sock: could not bind to address [::]:80', 'apache-startup'],
+    ['logs', '[proxy:error] [pid 10:tid 140] (111)Connection refused: AH00957: http: attempt to connect to 10.244.1.5:8080 (api) failed', 'apache-proxy-backend'],
   ];
   for (const [source, text, id] of cases) assert.equal(ruleFor(source, text), id, text);
 });

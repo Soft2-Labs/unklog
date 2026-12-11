@@ -38,16 +38,6 @@
     - The first application frame in the stack trace
     - Whether it started after a new release or config change
 
-- id: java-npe
-  title: Java NullPointerException
-  priority: 5
-  sources: [logs]
-  match: [NullPointerException]
-  why: The code used a reference that was null. Since Java 14 the message says which variable or call was null ("Cannot invoke … because … is null").
-  check:
-    - The first frame of your own code (at your.package…) in the stack trace below the line
-    - Configuration, environment variables or data the code expects to be set but that is missing
-
 - id: port-in-use
   title: Port already in use
   match: [address already in use, '\bEADDRINUSE\b']

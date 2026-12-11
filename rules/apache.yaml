@@ -1,0 +1,31 @@
+# Apache httpd error logs.
+- id: apache-startup
+  title: Apache httpd can't start
+  priority: 5
+  sources: [logs]
+  match:
+    - "AH00526: Syntax error"
+    - Invalid command '[^']+', perhaps misspelled or defined by a module not included
+    - "AH00072: make_sock: could not bind"
+    - "AH00451: no listening sockets available"
+    - "AH00015: Unable to open logs"
+  why: httpd stops while loading its configuration. The configuration may have a syntax error or use a directive whose module isn't loaded, the port may be taken or below 1024 for a non-root user, or the log directory may not be writable.
+  check:
+    - The file and line in the syntax error (httpd -t inside the container)
+    - LoadModule lines for the module that provides the directive
+    - Listen ports against the user httpd runs as, and other containers in the pod using the same port
+
+- id: apache-proxy-backend
+  title: Apache can't reach proxy backend
+  priority: 5
+  sources: [logs]
+  match:
+    - "AH00957: \\S+: attempt to connect to"
+    - "AH01114: \\S+: failed to make connection to backend"
+    - "AH01102: error reading status line from remote server"
+    - "AH00898: Error reading from remote server"
+  why: mod_proxy can't get a response from the backend in ProxyPass. The backend may be down or not ready, the address may be wrong, or it closes or times out the connection.
+  check:
+    - The backend address in the log line against the Service and its endpoints
+    - ProxyPass / BalancerMember URLs and ports
+    - ProxyTimeout against how long the backend takes to answer

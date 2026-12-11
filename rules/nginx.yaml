@@ -1,0 +1,29 @@
+# nginx and ingress-nginx error logs.
+- id: nginx-emerg
+  title: nginx can't start
+  priority: 5
+  sources: [logs]
+  match:
+    - 'nginx:\s+\[emerg\]'
+    - '\[emerg\] \d+#\d+:'
+    - configuration file \S+ test failed
+  why: nginx found a fatal problem while loading its configuration. Common causes are a hostname in proxy_pass or upstream that doesn't resolve at startup, a typo or unknown directive, or binding to a port below 1024 as a non-root user.
+  check:
+    - The directive and file:line named after [emerg]
+    - Hostnames in proxy_pass / upstream resolve from the pod (the Service must exist before nginx starts)
+    - listen ports against the user nginx runs as (use 8080, or an unprivileged image)
+
+- id: nginx-upstream
+  title: nginx can't reach upstream
+  priority: 5
+  sources: [logs]
+  match:
+    - while connecting to upstream
+    - upstream timed out
+    - no live upstreams
+    - upstream prematurely closed connection
+  why: nginx can't get a response from the backend it proxies to. The backend may be down or not ready, the port may be wrong, or nginx still uses an IP address it resolved at startup that now belongs to no pod.
+  check:
+    - The upstream address in the log line against the backend Service and its endpoints
+    - proxy_pass to a Service name rather than a pod IP; with a variable and resolver, nginx re-resolves it
+    - proxy_read_timeout against how long the backend takes to answer

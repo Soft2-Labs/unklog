@@ -1,0 +1,26 @@
+# PostgreSQL server logs. Connection and authentication errors are in network.yaml.
+- id: postgres-data-dir
+  title: PostgreSQL data directory unusable
+  priority: 10
+  sources: [logs]
+  match:
+    - initdb:( error:)? directory "[^"]+" exists but is not empty
+    - data directory "[^"]+" has (wrong ownership|invalid permissions)
+    - database files are incompatible with server
+  why: PostgreSQL can't use its data directory. A fresh volume often contains a lost+found directory, so initdb refuses it; the files may belong to another user than the one the server runs as; or the data was created by another major version of PostgreSQL than the image.
+  check:
+    - PGDATA set to a subdirectory of the mount (e.g. /var/lib/postgresql/data/pgdata)
+    - securityContext runAsUser / fsGroup against the owner of the files
+    - The image's major version against the version that created the data (upgrade with pg_upgrade or a dump)
+
+- id: postgres-shared-memory
+  title: PostgreSQL out of shared memory (/dev/shm)
+  priority: 15
+  sources: [logs]
+  match:
+    - could not resize shared memory segment
+    - could not (open|map|create) (anonymous )?shared memory segment
+  why: Parallel queries use /dev/shm, which is only 64 MiB in a container by default. Large queries fail with "No space left on device" even though the disk has room.
+  check:
+    - Mount an emptyDir with medium Memory at /dev/shm (and a sizeLimit)
+    - max_parallel_workers_per_gather and work_mem if /dev/shm can't grow
