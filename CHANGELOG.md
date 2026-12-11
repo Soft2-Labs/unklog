@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Soft2-Labs/unklog/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* optional log colours (C) ([30c596d](https://github.com/Soft2-Labs/unklog/commit/30c596d503b65bb29a176c28d150a95d590daaa2))
+
 ## [0.5.0](https://github.com/Soft2-Labs/unklog/compare/v0.4.1...v0.5.0) (2026-12-11)
 
 
