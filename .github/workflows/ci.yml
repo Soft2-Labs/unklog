@@ -3,12 +3,16 @@
 # Every push and pull request is built, tested and scanned, and its commit messages are checked
 # against Conventional Commits. On main, release-please keeps a release pull request up to date;
 # merging it tags the version, creates the GitHub release, publishes the package to npm, attaches
-# standalone executables (Linux, macOS, Windows) and .deb and .rpm packages to the release, opens the
-# Krew index pull request for the new version (krew-release-bot, from .krew.yaml), and
-# updates the web page and the apt and rpm repositories on GitHub Pages.
+# standalone executables (Linux, macOS, Windows) and .deb and .rpm packages to the release, writes
+# the plugin manifest for the new version to the Soft2-Labs/krew-index custom Krew index
+# (scripts/krew.ts), and updates the web page and the apt and rpm repositories on GitHub Pages.
 #
 # The repositories are signed with the GPG key in the GPG_PRIVATE_KEY and GPG_PASSPHRASE secrets;
 # without them, the packages are still built and attached to the release (rpm files unsigned).
+#
+# The Krew index is updated with the KREW_INDEX_TOKEN secret: a fine-grained token with
+# Contents read and write on Soft2-Labs/krew-index (the organization doesn't allow deploy keys).
+# Without it, the krew job does nothing.
 #
 # npm publishing uses trusted publishing (OIDC): no npm token is stored in the repository.
 # Set up once on npmjs.com: package Settings → Trusted Publisher → GitHub Actions,
@@ -183,20 +187,41 @@ jobs:
   krew:
     name: Krew index
     needs: [release, executables] # the manifest's checksums come from the attached executables
-    # Runs even when an executables job fails (e.g. no macOS runner): the manifest only lists Linux and
-    # Windows, and the bot stops if one of their archives is missing from the release.
+    # Runs even when an executables job fails (e.g. no macOS runner): the manifest lists only the
+    # platforms whose archives are attached to the release.
     if: ${{ !cancelled() && needs.release.outputs.created == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      KREW_INDEX_TOKEN: ${{ secrets.KREW_INDEX_TOKEN }}
     steps:
       - uses: actions/checkout@v7
+        if: env.KREW_INDEX_TOKEN != ''
+      - uses: actions/checkout@v7
+        if: env.KREW_INDEX_TOKEN != ''
         with:
-          ref: ${{ needs.release.outputs.tag }}
-      # Renders .krew.yaml for the tag and opens the version bump pull request in kubernetes-sigs/krew-index.
-      - uses: rajatjindal/krew-release-bot@c970b8a8f6dbc2f2285a26e3ae160903b87002c3 # v0.0.51
+          repository: Soft2-Labs/krew-index
+          token: ${{ env.KREW_INDEX_TOKEN }}
+          path: krew-index
+      - uses: actions/setup-node@v7
+        if: env.KREW_INDEX_TOKEN != ''
         with:
-          krew_plugin_release_tag: ${{ needs.release.outputs.tag }} # this workflow runs on main, not on the tag
+          node-version: '24'
+          package-manager-cache: false
+      - name: Update the plugin manifest in Soft2-Labs/krew-index
+        if: env.KREW_INDEX_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern '*.sha256' --dir build/bin
+          node scripts/krew.ts "$TAG" build/bin > krew-index/plugins/unklog.yaml
+          cd krew-index
+          git config user.name soft2labs
+          git config user.email dev@soft2.ai
+          git add plugins/unklog.yaml
+          git diff --cached --quiet || { git commit -m "feat: unklog $TAG" && git push; }
 
   packages:
     name: Linux packages
