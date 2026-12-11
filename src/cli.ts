@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { type Where, connectionHelp } from './help.ts';
 import { connect, errorMessage, kubeconfigSource } from './kube.ts';
 import { classifier, loadRules } from './rules.ts';
+import { spin } from './spinner.ts';
 import { findTargets } from './targets.ts';
 
 /** Set when bundled for the Linux packages, which have no package.json. */
@@ -73,7 +74,7 @@ async function main() {
   const kube = connect({ kubeconfig: values.kubeconfig, context: values.context });
   Object.assign(where, { context: kube.context, server: kube.server });
 
-  const targets = await findTargets(kube, query, values.namespace);
+  const targets = await spin(`connecting to ${kube.context}`, findTargets(kube, query, values.namespace));
   if (targets.length === 0) {
     const where = values.namespace ? `namespace "${values.namespace}"` : 'any namespace';
     throw new Error(`nothing matching "${query}" in ${where} (context ${kube.context})`);
