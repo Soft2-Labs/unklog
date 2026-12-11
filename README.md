@@ -41,6 +41,13 @@ sudo dnf install unklog       # first install asks to trust the unklog signing k
 Packages are signed: apt checks the repository signature, and dnf checks both the repository and
 each package against the key at `https://unklog.soft2.ai/gpg.key`.
 
+**kubectl plugin** ([Krew](https://krew.sigs.k8s.io); Linux, macOS, Windows):
+
+```sh
+kubectl krew index add soft2 https://github.com/Soft2-Labs/krew-index.git
+kubectl krew install soft2/unklog    # then run it as kubectl unklog
+```
+
 **Standalone executable** (Linux, macOS, Windows; nothing else to install): download the archive for
 your system from the [latest release](https://github.com/Soft2-Labs/unklog/releases/latest), unpack it
 and put `unklog` (`unklog.exe` on Windows) on your `PATH`:
