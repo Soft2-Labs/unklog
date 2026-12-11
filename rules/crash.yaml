@@ -40,7 +40,7 @@
 
 - id: port-in-use
   title: Port already in use
-  match: [address already in use, EADDRINUSE]
+  match: [address already in use, '\bEADDRINUSE\b']
   why: Two processes in the pod try to listen on the same port. With host networking, a process on the node may hold it.
   check:
     - containerPort values of every container in the pod

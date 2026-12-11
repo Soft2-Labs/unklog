@@ -40,7 +40,7 @@
 
 - id: disk-full
   title: Disk full
-  match: [No space left on device, ENOSPC, disk quota exceeded]
+  match: [No space left on device, '\bENOSPC\b', disk quota exceeded]
   why: The volume or the container's writable layer is full.
   check:
     - Size and usage of the volume being written
@@ -48,7 +48,7 @@
 
 - id: read-only-fs
   title: Read-only file system
-  match: [Read-only file system, EROFS]
+  match: [Read-only file system, '\bEROFS\b']
   why: The application writes to a path that is mounted read-only, often because of readOnlyRootFilesystem.
   check:
     - securityContext.readOnlyRootFilesystem
@@ -59,7 +59,7 @@
   priority: -5
   severity: warning
   sources: [logs]
-  match: [permission denied, EACCES, Operation not permitted]
+  match: [permission denied, '\bEACCES\b', Operation not permitted]
   why: The process lacks permission on a file, socket or syscall, often because it runs as a non-root user.
   check:
     - securityContext runAsUser / fsGroup against the owner of the files

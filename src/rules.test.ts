@@ -25,8 +25,16 @@ test('built-in rules recognise common failures', () => {
     ['events', '⚠ Unhealthy Liveness probe failed: HTTP probe failed with statuscode: 500', 'liveness-probe'],
     ['status', 'waiting: CreateContainerConfigError — secret "db-creds" not found', 'missing-config'],
     ['logs', 'panic: runtime error: invalid memory address or nil pointer dereference', 'app-crash'],
+    ['logs', "Error: EACCES: permission denied, open '/data/x'", 'permission-denied'],
+    ['logs', 'Error: listen EADDRINUSE: address already in use :::3000', 'port-in-use'],
   ];
   for (const [source, text, id] of cases) assert.equal(ruleFor(source, text), id, text);
+});
+
+test('error codes match only as whole words', () => {
+  // "HibernateAccessException" contains "eAccess", which matched EACCES case-insensitively.
+  const frame = '\tat org.springframework.orm.hibernate5.SessionFactoryUtils.convertHibernateAccessException(SessionFactoryUtils.java:287)';
+  assert.equal(ruleFor('logs', frame), undefined);
 });
 
 test('rules only look at their sources', () => {
