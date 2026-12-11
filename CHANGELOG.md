@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/Soft2-Labs/unklog/compare/v0.6.0...v0.7.0) (2026-12-11)
+
+
+### Features
+
+* **rules:** Java, PostgreSQL, MySQL/MariaDB, nginx and Apache rules ([6d61d90](https://github.com/Soft2-Labs/unklog/commit/6d61d903b2c07cc342cac3e63b12446eec2a5698))
+* tab completion for pod names, and kubectl unk ([e2a4805](https://github.com/Soft2-Labs/unklog/commit/e2a480534d0610cfa59fe6bc9a046f9a6aa32735))
+
+
+### Bug Fixes
+
+* **rules:** reject patterns that are not strings ([4c94d01](https://github.com/Soft2-Labs/unklog/commit/4c94d019e4dde5a9f94bf9a1aa858e5e0de92dbb))
+
 ## [0.6.0](https://github.com/Soft2-Labs/unklog/compare/v0.5.0...v0.6.0) (2026-12-11)
 
 
