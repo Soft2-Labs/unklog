@@ -48,6 +48,9 @@ kubectl krew index add soft2 https://github.com/Soft2-Labs/krew-index.git
 kubectl krew install soft2/unklog    # then run it as kubectl unklog
 ```
 
+Then `kubectl unklog completion kubectl` adds `kubectl unk` and Tab completion of pod names for
+`kubectl unklog` and `kubectl unk` (Linux and macOS; needs kubectl's own completion, see below).
+
 **Standalone executable** (Linux, macOS, Windows; nothing else to install): download the archive for
 your system from the [latest release](https://github.com/Soft2-Labs/unklog/releases/latest), unpack it
 and put `unklog` (`unklog.exe` on Windows) on your `PATH`:
@@ -80,6 +83,14 @@ unk --context staging api   # another kubeconfig context
   namespace of your kubeconfig context.
 - **Credentials** are found like kubectl finds them: `--kubeconfig`, then `$KUBECONFIG`,
   then `~/.kube/config`, then the in-cluster service account.
+
+**Tab completion** of pod names (`deploy/`, `sts/` and their names too), namespaces, contexts and flags:
+
+```sh
+source <(unklog completion bash)        # in ~/.bashrc; zsh: unklog completion zsh in ~/.zshrc
+kubectl unklog completion kubectl       # Krew plugin: kubectl unk, and completion for kubectl unklog / unk
+source <(kubectl completion bash)       # (kubectl completes plugins only when its own completion is on)
+```
 
 If unklog can't connect (expired login, missing credential plugin, unreachable server, wrong
 context…), it says what went wrong and which context, server and kubeconfig it used.

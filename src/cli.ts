@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { completeWithin, completion } from './complete.ts';
 import { type Where, connectionHelp } from './help.ts';
 import { connect, errorMessage, expandHome, kubeconfigSource } from './kube.ts';
 import { classifier, loadRules } from './rules.ts';
@@ -14,6 +15,8 @@ const USAGE = `unklog: debug a Kubernetes pod at a glance (alias: unk)
 
 Usage
   unklog [flags] <query>
+  unklog completion bash|zsh   print shell completion for unklog and unk
+  unklog completion kubectl    add kubectl unk, and pod completion for kubectl unklog / unk
 
   <query> is part of a pod name, or deploy/<name> or sts/<name> for a deployment or
   statefulset. Without -n every namespace is searched. Several matches open a picker.
@@ -46,6 +49,10 @@ function parseDuration(text: string): number {
 const where: Where = {};
 
 async function main() {
+  const [command, ...words] = process.argv.slice(2);
+  if (command === '__complete') return process.stdout.write(await completeWithin(words));
+  if (command === 'completion') return console.log(completion(words[0]));
+
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
