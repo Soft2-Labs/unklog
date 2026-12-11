@@ -71,6 +71,7 @@ test('parseRules applies defaults and validates', () => {
   assert.ok(rule!.match[0]!.test('FOO'));
   assert.throws(() => parseRules('- id: x\n  title: X'), /match/);
   assert.throws(() => parseRules('id: x'), /list/);
+  assert.throws(() => parseRules('- id: x\n  title: X\n  match:\n    - nginx: [emerg]'), /not a string/);
 });
 
 test('a missing --rules directory is an error', () => {

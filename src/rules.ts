@@ -64,6 +64,9 @@ export function parseRules(text: string, origin = 'rules'): Rule[] {
     if (typeof r.id !== 'string' || typeof r.title !== 'string') throw new Error(`${where}: "id" and "title" are required`);
     const match = [r.match ?? []].flat();
     if (match.length === 0) throw new Error(`${where}: "match" needs at least one pattern`);
+    // An unquoted pattern containing ": " parses as a map, which would compile to a regex matching almost anything.
+    const bad = match.find((p) => typeof p !== 'string');
+    if (bad !== undefined) throw new Error(`${where}: pattern ${JSON.stringify(bad)} is not a string (quote it)`);
     return {
       id: r.id,
       title: r.title,
