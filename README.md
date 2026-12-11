@@ -167,7 +167,7 @@ essential keys. Press `?` for all keys.
 | `f` | follow on / off |
 | `/`, `n`, `N` | search (while typing: `tab`/`↓` next match, `shift-tab`/`↑` previous); next / previous match |
 | `]`, `[` | jump to the next / previous issue |
-| `W`, `t`, `l` | wrap lines, timestamps, layout (grid, rows, columns) |
+| `W`, `t`, `l`, `C` | wrap lines, timestamps, layout (grid, rows, columns), log colours (off by default) |
 | `r` | restart the focused panel's pod, and only that pod (the orange `r restart pod` in the header): asks first, then deletes it so its controller starts a new one |
 | `R`, `S` | deployments and statefulsets: rollout restart (the orange `R rollout` in the header); scale to the number of replicas you type. Both ask first |
 | `?`, `q` | help, quit |

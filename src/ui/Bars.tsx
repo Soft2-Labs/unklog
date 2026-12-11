@@ -43,6 +43,7 @@ export function hints(mode: Mode, workload: boolean): Hint[] {
     ['] [', 'next/prev issue'],
     ['W', 'wrap'],
     ['t', 'timestamps'],
+    ['C', 'log colours on/off'],
     ['l', 'layout'],
     ['r', "restart the focused panel's pod (asks first)"],
     ...(workload ? ([['R', 'rollout restart (asks first)'], ['S', 'scale to N replicas (asks first)']] as Hint[]) : []),

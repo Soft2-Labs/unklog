@@ -33,6 +33,8 @@ interface State {
   full: boolean;
   wrap: boolean;
   timestamps: boolean;
+  /** Log text in colour (C), off by default. */
+  colors: boolean;
   layout: Layout;
   dialog?: 'help';
   /** An action waiting for the user to confirm it. */
@@ -60,7 +62,7 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
   const { exit } = useApp();
   const { columns, rows: termRows } = useWindowSize();
   const [s, setState] = useState<State>({
-    full: false, wrap: false, timestamps: true, layout: 'grid', issue: -1, editing: false, query: '', tops: {}, marks: {},
+    full: false, wrap: false, timestamps: true, colors: false, layout: 'grid', issue: -1, editing: false, query: '', tops: {}, marks: {},
   });
   const set = (patch: Partial<State>) => setState((prev) => ({ ...prev, ...patch }));
   /** Change state from its latest value, so keys that arrive faster than renders (a held key) all count. */
@@ -326,6 +328,7 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
     }
     else if (input === 'W') set({ wrap: !s.wrap });
     else if (input === 't') set({ timestamps: !s.timestamps });
+    else if (input === 'C') update((prev) => ({ colors: !prev.colors }));
     else if (input === 'l') set({ layout: LAYOUTS[(LAYOUTS.indexOf(s.layout) + 1) % LAYOUTS.length]! });
   };
   useInput((input, key) => {
@@ -365,6 +368,7 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
                     focused={b.panel === focused}
                     paused={s.tops[b.panel.id] !== undefined}
                     timestamps={s.timestamps && !b.panel.plain}
+                    colors={s.colors}
                     mark={s.marks[b.panel.id]}
                     search={search}
                   />
