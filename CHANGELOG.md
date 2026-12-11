@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/Soft2-Labs/unklog/compare/v0.4.1...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* give the pod picker spacing, dividers and a boxed header ([4693481](https://github.com/Soft2-Labs/unklog/commit/46934812b9314d1e4fb6a6f8539c718398cede69))
+* scroll back through logs, workload pods as panels, rollout restart, scale and a Java NullPointerException rule ([76488e9](https://github.com/Soft2-Labs/unklog/commit/76488e90f6eb2523e94aa44650bde865f6843a42))
+* show a spinner while connecting to the cluster ([b34b597](https://github.com/Soft2-Labs/unklog/commit/b34b59721452ef9ae3513a8ed4eb96cbf1ba5950))
+
+
+### Bug Fixes
+
+* expand ~ in --kubeconfig ([2267bfe](https://github.com/Soft2-Labs/unklog/commit/2267bfe9f148af072abf1b4fa08cebc029f4214d))
+* read log timestamps with a timezone offset ([40cedbe](https://github.com/Soft2-Labs/unklog/commit/40cedbe082ec0e4bbaeb5b210e2b17a7afb25b14))
+* **rules:** match error codes as whole words ([02f3c26](https://github.com/Soft2-Labs/unklog/commit/02f3c260f60c3ee4b7471eae5155bfb562d887e9))
+
 ## [0.4.1](https://github.com/Soft2-Labs/unklog/compare/v0.4.0...v0.4.1) (2026-12-10)
 
 
