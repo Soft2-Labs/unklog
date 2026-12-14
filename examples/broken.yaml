@@ -1,6 +1,7 @@
 # A namespace full of typical failures to try unklog on:
 #   kubectl apply -f examples/broken.yaml
 #   unklog -n unklog-demo api       (and: img, oom, pending, config, deploy/web)
+#   pods that never start:          no-node, no-pvc, no-class, deploy/spread, gated
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -50,7 +51,7 @@ spec:
       resources:
         limits: { memory: 16Mi }
 ---
-# Can't be scheduled.
+# Can't be scheduled: requests more memory than any node has.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -63,6 +64,99 @@ spec:
       command: [sleep, infinity]
       resources:
         requests: { memory: 512Gi }
+---
+# Can't be scheduled: no node has the label it asks for.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-node
+  namespace: unklog-demo
+spec:
+  nodeSelector: { disktype: nvme }
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: [sleep, infinity]
+---
+# Can't be scheduled: mounts a PersistentVolumeClaim that doesn't exist.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-pvc
+  namespace: unklog-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: [sleep, infinity]
+      volumeMounts: [{ name: data, mountPath: /data }]
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: uploads }
+---
+# Can't be scheduled: its claim stays unbound because the StorageClass doesn't exist.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache
+  namespace: unklog-demo
+spec:
+  storageClassName: fast-ssd
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-class
+  namespace: unklog-demo
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: [sleep, infinity]
+      volumeMounts: [{ name: cache, mountPath: /cache }]
+  volumes:
+    - name: cache
+      persistentVolumeClaim: { claimName: cache }
+---
+# One replica per node, more replicas than nodes: the extra ones stay Pending.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spread
+  namespace: unklog-demo
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: spread }
+  template:
+    metadata:
+      labels: { app: spread }
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector: { matchLabels: { app: spread } }
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: app
+          image: busybox:1.36
+          command: [sleep, infinity]
+---
+# Held back by a scheduling gate no controller removes.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gated
+  namespace: unklog-demo
+spec:
+  schedulingGates: [{ name: example.com/quota-check }]
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: [sleep, infinity]
 ---
 # Refers to a Secret that doesn't exist.
 apiVersion: v1

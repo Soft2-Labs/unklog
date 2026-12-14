@@ -143,8 +143,8 @@ function describe(s: V1ContainerStatus | undefined, init: boolean): { state: str
 const REDUNDANT_CONDITIONS = new Set(['Ready', 'ContainersReady', 'Initialized', 'PodReadyToStartContainers']);
 
 /**
- * Events about the pods shown (matched by uid, so a deleted pod with the same name doesn't leak in)
- * and about other objects `owns` accepts, oldest first; then pod-level status that explains a stuck pod.
+ * Events about the pods shown (matched by uid, so a deleted pod with the same name doesn't leak in),
+ * the claims they mount, and other objects `owns` accepts, oldest first; then pod-level status that explains a stuck pod.
  */
 export function eventsPanel(
   events: CoreV1Event[],
@@ -154,7 +154,10 @@ export function eventsPanel(
   withObject: boolean,
 ): PanelData {
   const uids = new Set(pods.map((p) => p.metadata!.uid));
-  const belongs = (o: V1ObjectReference) => (o.kind === 'Pod' ? uids.has(o.uid) : owns(o.name ?? ''));
+  // A claim's events (e.g. ProvisioningFailed) explain why a pod waits for its volume.
+  const claims = new Set(pods.flatMap((p) => (p.spec?.volumes ?? []).map((v) => v.persistentVolumeClaim?.claimName)));
+  const belongs = (o: V1ObjectReference) =>
+    o.kind === 'Pod' ? uids.has(o.uid) : o.kind === 'PersistentVolumeClaim' ? claims.has(o.name) : owns(o.name ?? '');
   const when = (e: CoreV1Event) => new Date(e.lastTimestamp ?? e.eventTime ?? e.firstTimestamp ?? e.metadata.creationTimestamp ?? 0);
   const lines = events
     .filter((e) => belongs(e.involvedObject))

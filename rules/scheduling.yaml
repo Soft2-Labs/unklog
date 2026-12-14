@@ -1,18 +1,103 @@
 # Pods that can't be placed or created.
+# The scheduler explains a FailedScheduling with one reason per group of nodes, e.g.
+#   0/3 nodes are available: 1 Insufficient cpu, 2 node(s) had untolerated taint {…}. preemption: …
+# The specific rules below outrank the generic "unschedulable" rule; the PVC reasons are in storage.yaml.
+- id: insufficient-resources
+  title: Not enough CPU, memory or other resources on any node
+  priority: 5
+  sources: [status, events]
+  match:
+    - Insufficient [\w.\-/]+
+    - Too many pods
+  why: The pod requests more than any node has free (allocatable minus what the pods already there request). Requests count, not actual usage, so a node can look idle and still be full.
+  check:
+    - The pod's resource requests (info panel) against "Allocated resources" in kubectl describe nodes
+    - Lower the requests, or free or add capacity (is the cluster autoscaler at its maximum?)
+    - A request larger than any node's total allocatable can never be scheduled
+
+- id: node-selector
+  title: No node matches the pod's node selector or affinity
+  priority: 5
+  sources: [status, events]
+  match:
+    - didn't match Pod's node affinity
+    - didn't match node selector
+  why: The pod's nodeSelector or required node affinity asks for node labels that no schedulable node has.
+  check:
+    - kubectl get nodes --show-labels against the pod's nodeSelector and affinity
+    - A typo in a label key or value, or a node pool that was removed or renamed
+
+- id: untolerated-taint
+  title: Nodes have taints the pod doesn't tolerate
+  priority: 5
+  sources: [status, events]
+  match:
+    - untolerated taint
+    - had taint \{
+  why: The nodes the pod could run on are tainted, and the pod has no matching toleration.
+  check:
+    - kubectl describe nodes | grep Taints
+    - The pod's tolerations against those taints (key, value and effect)
+
+- id: pod-affinity
+  title: Pod affinity, anti-affinity or spread constraints can't be met
+  priority: 5
+  sources: [status, events]
+  match:
+    - didn't match pod (anti-)?affinity rules
+    - didn't satisfy existing pods anti-affinity rules
+    - didn't match pod topology spread constraints
+  why: Required placement rules relative to other pods leave no node. Often one replica per node (or zone) with more replicas than nodes.
+  check:
+    - The pod's podAffinity, podAntiAffinity and topologySpreadConstraints
+    - Number of nodes or zones against the number of replicas
+    - Use preferredDuringScheduling or whenUnsatisfiable ScheduleAnyway if the rule is a wish
+
+- id: host-port
+  title: Host port already taken on every node
+  priority: 5
+  sources: [status, events]
+  match:
+    - didn't have free ports for the requested pod ports
+  why: The pod asks for a hostPort that another pod already uses on every node it could run on.
+  check:
+    - hostPort in the pod's containers, and the pods using it (kubectl get pods -A -o wide)
+    - A rolling update of a pod with a hostPort needs a spare node (or maxSurge 0)
+
+- id: node-cordoned
+  title: Nodes are cordoned
+  priority: 5
+  sources: [status, events]
+  match:
+    - node\(s\) were unschedulable
+  why: The nodes are marked unschedulable (cordoned), for example during a drain or an upgrade.
+  check:
+    - kubectl get nodes (SchedulingDisabled)
+    - kubectl uncordon <node> once maintenance is done
+
+- id: scheduling-gated
+  title: Pod is held back by scheduling gates
+  severity: warning
+  sources: [status]
+  match:
+    - SchedulingGated
+  why: The pod has schedulingGates, so the scheduler ignores it until a controller removes them.
+  check:
+    - spec.schedulingGates of the pod
+    - The controller (e.g. a queueing system like Kueue) that is expected to remove them
+
 - id: unschedulable
   title: Pod can't be scheduled
+  priority: -5
   sources: [status, events]
   match:
     - FailedScheduling
     - Unschedulable
-    - Insufficient (cpu|memory|ephemeral-storage|nvidia\.com/gpu)
-    - untolerated taint
-    - didn't match Pod's node affinity
-  why: No node satisfies the pod's resource requests, node selector, affinity or tolerations.
+  why: No node satisfies the pod's resource requests, node selector, affinity, tolerations or volumes.
   check:
+    - The reasons after "nodes are available:" in the event
     - The pod's resource requests against free capacity on nodes
     - nodeSelector, affinity and tolerations against node labels and taints
-    - Whether the cluster autoscaler is able to add a node
 
 - id: quota
   title: Blocked by quota or limit range

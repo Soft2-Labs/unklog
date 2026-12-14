@@ -20,7 +20,7 @@ test('built-in rules recognise common failures', () => {
     ['logs', 'FATAL: password authentication failed for user "app"', 'db-auth'],
     ['logs', 'connect ECONNREFUSED 10.0.0.1:8080', 'connection-refused'],
     ['logs', 'dial tcp: lookup db.prod on 10.96.0.10:53: no such host', 'dns'],
-    ['events', '⚠ FailedScheduling 0/3 nodes are available: 3 Insufficient memory.', 'unschedulable'],
+    ['events', '⚠ FailedScheduling 0/3 nodes are available: 3 Insufficient memory.', 'insufficient-resources'],
     ['events', '⚠ FailedAttachVolume Multi-Attach error for volume "pvc-1"', 'volume-attach'],
     ['events', '⚠ Unhealthy Liveness probe failed: HTTP probe failed with statuscode: 500', 'liveness-probe'],
     ['status', 'waiting: CreateContainerConfigError — secret "db-creds" not found', 'missing-config'],
@@ -43,6 +43,31 @@ test('built-in rules recognise common failures', () => {
     ['logs', 'AH00526: Syntax error on line 52 of /usr/local/apache2/conf/httpd.conf:', 'apache-startup'],
     ['logs', '(98)Address already in use: AH00072: make_sock: could not bind to address [::]:80', 'apache-startup'],
     ['logs', '[proxy:error] [pid 10:tid 140] (111)Connection refused: AH00957: http: attempt to connect to 10.244.1.5:8080 (api) failed', 'apache-proxy-backend'],
+  ];
+  for (const [source, text, id] of cases) assert.equal(ruleFor(source, text), id, text);
+});
+
+test('pending pods are diagnosed by the scheduler\'s reason', () => {
+  // Messages as Kubernetes 1.31 writes them, in FailedScheduling events and the PodScheduled condition.
+  const pre = '0/1 nodes are available: ';
+  const preempt = ' preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.';
+  const cases: [Parameters<typeof ruleFor>[0], string, string][] = [
+    ['events', `⚠ FailedScheduling ${pre}1 Insufficient memory.${preempt}`, 'insufficient-resources'],
+    ['events', `⚠ FailedScheduling ${pre}2 Insufficient cpu, 1 Insufficient nvidia.com/gpu.${preempt}`, 'insufficient-resources'],
+    ['events', `⚠ FailedScheduling ${pre}1 Too many pods.${preempt}`, 'insufficient-resources'],
+    ['status', `status PodScheduled: Unschedulable ${pre}1 node(s) didn't match Pod's node affinity/selector.${preempt}`, 'node-selector'],
+    ['events', `⚠ FailedScheduling ${pre}1 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }.${preempt}`, 'untolerated-taint'],
+    ['events', `⚠ FailedScheduling ${pre}1 node(s) didn't match pod anti-affinity rules.${preempt}`, 'pod-affinity'],
+    ['events', `⚠ FailedScheduling ${pre}3 node(s) didn't match pod topology spread constraints.${preempt}`, 'pod-affinity'],
+    ['events', `⚠ FailedScheduling ${pre}1 node(s) didn't have free ports for the requested pod ports.${preempt}`, 'host-port'],
+    ['events', `⚠ FailedScheduling ${pre}1 node(s) were unschedulable.${preempt}`, 'node-cordoned'],
+    ['status', 'status PodScheduled: SchedulingGated Scheduling is blocked due to non-empty scheduling gates', 'scheduling-gated'],
+    ['events', `⚠ FailedScheduling ${pre}persistentvolumeclaim "uploads" not found.${preempt}`, 'pvc-missing'],
+    ['events', `⚠ FailedScheduling ${pre}pod has unbound immediate PersistentVolumeClaims.${preempt}`, 'pvc-pending'],
+    ['events', `⚠ FailedScheduling ${pre}1 node(s) didn't find available persistent volumes to bind.${preempt}`, 'pvc-pending'],
+    ['events', `⚠ FailedScheduling ${pre}1 node(s) had volume node affinity conflict.${preempt}`, 'volume-node-conflict'],
+    ['events', '⚠ ProvisioningFailed storageclass.storage.k8s.io "fast-ssd" not found', 'storage-class-missing'],
+    ['events', '⚠ FailedScheduling some reason this version of unklog does not know', 'unschedulable'],
   ];
   for (const [source, text, id] of cases) assert.equal(ruleFor(source, text), id, text);
 });

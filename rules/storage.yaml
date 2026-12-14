@@ -25,18 +25,55 @@
     - The volume named in the event exists (PVC, Secret, ConfigMap)
     - CSI driver pods on the node are running
 
+- id: pvc-missing
+  title: PersistentVolumeClaim doesn't exist
+  priority: 10
+  sources: [events, status]
+  match:
+    - persistentvolumeclaim "[^"]+" not found
+    - persistentvolumeclaim "[^"]+" is being deleted
+  why: The pod mounts a claim that doesn't exist in its namespace, or one that is being deleted, so it can't be scheduled.
+  check:
+    - kubectl get pvc -n <namespace> against claimName in the pod's volumes
+    - A StatefulSet creates its claims from volumeClaimTemplates; a plain pod or deployment needs the PVC created first
+
+- id: storage-class-missing
+  title: StorageClass doesn't exist
+  priority: 10
+  sources: [events, status]
+  match:
+    - storageclass(\.storage\.k8s\.io)? "[^"]+" not found
+  why: The claim names a storageClassName the cluster doesn't have, so no volume is provisioned and the pod waits for it.
+  check:
+    - kubectl get storageclass, and the claim's storageClassName
+    - Leave storageClassName out to use the cluster's default class
+
+- id: volume-node-conflict
+  title: Volume is tied to a node or zone the pod can't use
+  priority: 5
+  sources: [events, status]
+  match:
+    - volume node affinity conflict
+  why: The bound PersistentVolume can only be used from certain nodes or zones (local disks, zonal cloud disks), and none of them can take the pod.
+  check:
+    - kubectl get pv <volume> -o yaml (spec.nodeAffinity) against the nodes that exist and have room
+    - A node or zone that was removed, or a nodeSelector that excludes the volume's zone
+    - Use a StorageClass with volumeBindingMode WaitForFirstConsumer for new claims
+
 - id: pvc-pending
   title: PersistentVolumeClaim not bound
+  priority: 5
   sources: [events, status]
   match:
     - unbound immediate PersistentVolumeClaims
-    - persistentvolumeclaim "[^"]+" not found
+    - didn't find available persistent volumes to bind
     - ProvisioningFailed
     - waiting for a volume to be created
-  why: The claim has no volume. The storage class may not exist, the provisioner may be failing, or no volume matches.
+  why: The claim has no volume yet. The provisioner may be failing or missing, or no existing PersistentVolume matches its size, access mode and class.
   check:
-    - kubectl describe pvc -n <namespace>
-    - storageClassName exists and its provisioner is running
+    - kubectl describe pvc -n <namespace> (its events are in the events panel)
+    - The provisioner of the claim's StorageClass is running
+    - For static volumes, a PV with a matching storageClassName, capacity and access mode
 
 - id: disk-full
   title: Disk full

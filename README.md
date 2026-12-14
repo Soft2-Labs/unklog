@@ -136,7 +136,9 @@ This is what a crash-looping pod looks like:
 - **Previous logs joined in.** A container that restarted shows the logs of its previous run, a
   `── restart #3 · OOMKilled · exit 137 ──` separator, then the current logs.
 - **Issues detected and explained.** Image pull errors, OOM kills, crash loops, missing ConfigMaps
-  and Secrets, scheduling and volume problems, failing probes, database, DNS and TLS errors, and more.
+  and Secrets, why a pod stays Pending (not enough CPU or memory, node selectors, taints, affinity,
+  missing or unbound PersistentVolumeClaims, missing StorageClasses), volume mounts, failing probes,
+  database, DNS and TLS errors, and more.
   The triggering line is highlighted, and each issue says why it happens and what to check.
 - **Rules you can extend.** Issue detection is driven by plain YAML files: add your own, or override
   the built-in ones.

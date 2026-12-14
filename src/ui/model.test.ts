@@ -50,8 +50,9 @@ test('normTs makes timestamps comparable', () => {
   assert.equal(normTs('2024-01-01T00:00:00Z'), '2024-01-01T00:00:00.000000000Z');
 });
 
-import type { V1ContainerStatus, V1Pod } from '@kubernetes/client-node';
-import { defaultPanelIds, pack, workloadPanelIds } from './model.ts';
+import type { CoreV1Event, V1ContainerStatus, V1Pod } from '@kubernetes/client-node';
+import { classifier, loadRules } from '../rules.ts';
+import { defaultPanelIds, eventsPanel, findIssues, pack, workloadPanelIds } from './model.ts';
 
 type State = V1ContainerStatus['state'];
 const status = (name: string, state: State, extra: Partial<V1ContainerStatus> = {}): V1ContainerStatus =>
@@ -103,4 +104,24 @@ test('workloadPanelIds opens one pod panel, and events unless the workload is fu
   assert.deepEqual(workloadPanelIds([named('a', [crash, status('side', running)]), ok('b')], false), ['a/app', 'events']);
   assert.deepEqual(workloadPanelIds(['a', 'b', 'c'].map(ok), true), ['a/app']);
   assert.deepEqual(workloadPanelIds([], true), ['events']);
+});
+
+test('eventsPanel explains a pod waiting for its volume: pod, claim and status lines', () => {
+  const classify = classifier(loadRules());
+  const p: V1Pod = {
+    metadata: { name: 'no-class', uid: 'u1' },
+    spec: { containers: [{ name: 'app' }], volumes: [{ name: 'cache', persistentVolumeClaim: { claimName: 'cache' } }] },
+    status: { phase: 'Pending', conditions: [{ type: 'PodScheduled', status: 'False', reason: 'Unschedulable', message: '0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims.' }] },
+  };
+  const event = (kind: string, name: string, reason: string, message: string, uid?: string) =>
+    ({ metadata: {}, type: 'Warning', reason, message, involvedObject: { kind, name, uid } }) as CoreV1Event;
+  const events = [
+    event('Pod', 'no-class', 'FailedScheduling', '0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims.', 'u1'),
+    event('PersistentVolumeClaim', 'cache', 'ProvisioningFailed', 'storageclass.storage.k8s.io "fast-ssd" not found'),
+    event('PersistentVolumeClaim', 'other', 'ProvisioningFailed', 'storageclass.storage.k8s.io "x" not found'),
+  ];
+  const panel = eventsPanel(events, [p], () => false, classify, false);
+  assert.equal(panel.lines.length, 3);
+  assert.ok(panel.alert);
+  assert.deepEqual(findIssues([panel]).map((i) => [i.rule.id, i.count]), [['storage-class-missing', 1], ['pvc-pending', 2]]);
 });
