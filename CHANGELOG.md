@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Soft2-Labs/unklog/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+
+### Features
+
+* **rules:** diagnose why a pod stays Pending ([a673acd](https://github.com/Soft2-Labs/unklog/commit/a673acd1e7279125e1a608a7773806ece8b1c529))
+
 ## [0.7.0](https://github.com/Soft2-Labs/unklog/compare/v0.6.0...v0.7.0) (2026-12-11)
 
 
