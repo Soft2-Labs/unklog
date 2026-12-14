@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/Soft2-Labs/unklog/compare/v0.8.0...v0.8.1) (2026-12-14)
+
+
+### Miscellaneous Chores
+
+* release 0.8.1 ([cb99f43](https://github.com/Soft2-Labs/unklog/commit/cb99f43b9a0f102bb7bdd62e5c71405164d8042a))
+
 ## [0.8.0](https://github.com/Soft2-Labs/unklog/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 
