@@ -1,6 +1,6 @@
 import type { V1Container, V1Deployment, V1Pod, V1StatefulSet } from '@kubernetes/client-node';
-import { type Line, age } from '../lines.ts';
-import { type Target, podStatus, selectorString } from '../targets.ts';
+import { type Target, age, podStatus, selectorString } from 'k2ools-commons';
+import type { Line } from '../lines.ts';
 import { type Issue, type PanelData, location } from './model.ts';
 
 export const INFO_ID = 'info';

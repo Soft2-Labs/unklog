@@ -1,6 +1,5 @@
 import { PatchStrategy, type V1Pod, setHeaderOptions } from '@kubernetes/client-node';
-import type { Kube } from './kube.ts';
-import { type Target, findTargets } from './targets.ts';
+import { type Kube, type Target, findTargets } from 'k2ools-commons';
 
 /** Why a pod can't be restarted, or undefined if it can: only a controller brings a deleted pod back. */
 export function cannotRestart(pod: V1Pod): string | undefined {

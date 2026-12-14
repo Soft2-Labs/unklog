@@ -1,7 +1,6 @@
 import { Box, Text } from 'ink';
 import type { V1Pod } from '@kubernetes/client-node';
-import { age } from '../lines.ts';
-import { type Target, podHealthy, podStatus } from '../targets.ts';
+import { type Target, age, podHealthy, podStatus } from 'k2ools-commons';
 import { type Issue, type PanelData, location, pack } from './model.ts';
 
 export type Hint = [keys: string, what: string];

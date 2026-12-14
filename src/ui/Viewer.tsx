@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box, type Key, Text, useApp, useInput, useWindowSize } from 'ink';
 import type { V1Pod } from '@kubernetes/client-node';
 import { cannotRestart, owningDeployment, restartPod, rolloutRestart, scale } from '../actions.ts';
-import { type Kube, errorMessage } from '../kube.ts';
 import type { Line } from '../lines.ts';
 import type { Classify } from '../rules.ts';
-import { type Target, podHealthy } from '../targets.ts';
+import { type Kube, type Target, errorMessage, podHealthy } from 'k2ools-commons';
+import { useWatch } from 'k2ools-commons/ui';
 import { Header, IssueBar, KeyBar, type Mode, ORANGE, PanelMenu, footerHints, menuLines, packHints } from './Bars.tsx';
 import { Help } from './Dialogs.tsx';
 import { INFO_ID, infoPanel } from './info.ts';
-import { useLogHub, useWatch } from './hooks.ts';
+import { useLogHub } from './hooks.ts';
 import {
   type Layout, type PanelData, EVENTS_ID, arrange, containerPanels, defaultPanelIds, eventsPanel, findIssues, findLine, layoutRows, streamSpecs,
   workloadPanelIds,

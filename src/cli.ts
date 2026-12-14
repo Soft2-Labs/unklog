@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { completeWithin, completion } from './complete.ts';
-import { type Where, connectionHelp } from './help.ts';
-import { connect, errorMessage, expandHome, kubeconfigSource } from './kube.ts';
+import { type Where, completer, connect, connectionHelp, errorMessage, expandHome, findTargets, kubeconfigSource, parseDuration, spin } from 'k2ools-commons';
 import { classifier, loadRules } from './rules.ts';
-import { spin } from './spinner.ts';
-import { findTargets } from './targets.ts';
+
+const { completeWithin, completion } = completer({
+  name: 'unklog',
+  aliases: ['unk'],
+  flags: ['--namespace', '--context', '--kubeconfig', '--tail', '--since', '--rules', '--help', '--version'],
+  kinds: ['deploy/', 'sts/'],
+});
 
 /** Set when bundled for the Linux packages, which have no package.json. */
 declare const UNKLOG_VERSION: string | undefined;
@@ -38,12 +41,6 @@ Flags
   -v, --version            show the version
 
 Press ? inside the viewer for keys.`;
-
-function parseDuration(text: string): number {
-  const m = /^(\d+)(s|m|h|d)$/.exec(text);
-  if (!m) throw new Error(`invalid duration "${text}" (use e.g. 30s, 10m, 2h)`);
-  return Number(m[1]) * { s: 1, m: 60, h: 3600, d: 86400 }[m[2] as 's' | 'm' | 'h' | 'd'];
-}
 
 /** Connection details, filled in as they become known, for error messages. */
 const where: Where = {};
@@ -97,6 +94,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(connectionHelp(err, where) ?? `unklog: ${errorMessage(err)}`);
+  console.error(connectionHelp(err, where, 'unklog') ?? `unklog: ${errorMessage(err)}`);
   process.exit(1);
 });

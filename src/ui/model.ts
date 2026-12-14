@@ -2,7 +2,7 @@ import type { CoreV1Event, V1ContainerStatus, V1ObjectReference, V1Pod } from '@
 import { type Line, makeLine } from '../lines.ts';
 import type { Classify, Rule } from '../rules.ts';
 import { type StreamSpec, streamKey } from '../logs.ts';
-import { podHealthy } from '../targets.ts';
+import { podHealthy } from 'k2ools-commons';
 
 export interface PanelData {
   id: string;

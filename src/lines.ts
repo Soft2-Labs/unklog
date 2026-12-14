@@ -48,11 +48,3 @@ export function clock(ts?: string): string {
   return d && !isNaN(+d) ? d.toTimeString().slice(0, 8) : '        ';
 }
 
-export function age(ts?: string | Date): string {
-  if (!ts) return '';
-  const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
-  if (s < 60) return `${Math.floor(s)}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  return `${Math.floor(s / 86400)}d`;
-}

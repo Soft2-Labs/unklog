@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
 import type { V1ContainerStatus } from '@kubernetes/client-node';
-import { type Kube, errorMessage } from './kube.ts';
+import { type Kube, errorMessage } from 'k2ools-commons';
 import { type Line, clock, logLine, logsRemoved, makeLine, normTs } from './lines.ts';
 import type { Classify } from './rules.ts';
 
