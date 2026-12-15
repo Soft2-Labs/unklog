@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box, type Key, Text, useApp, useInput, useWindowSize } from 'ink';
 import type { V1Pod } from '@kubernetes/client-node';
 import { cannotRestart, owningDeployment, restartPod, rolloutRestart, scale } from '../actions.ts';
-import { INSTALL_KDIAG, findKdiag } from '../kdiag.ts';
+import { type Tool, findTool, installHint } from '../handoff.ts';
 import type { Line } from '../lines.ts';
 import type { Classify } from '../rules.ts';
 import { type Kube, type Target, errorMessage, podHealthy } from 'k2ools-commons';
@@ -25,9 +25,9 @@ interface Props {
   sinceSeconds?: number;
   /** Show another target (after restarting a deployment's pod, which comes back under a new name). */
   onTarget: (target: Target) => void;
-  /** Leave the screen to diagnose a pod's network with kdiag; unklog comes back when it quits. */
-  onKdiag: (namespace: string, pod: string) => void;
-  /** A message to show first, e.g. how kdiag went. */
+  /** Leave the screen for kdiag or file2pod on a pod; unklog comes back when the tool quits. */
+  onHandoff: (tool: Tool, pod: { namespace: string; name: string; container?: string }) => void;
+  /** A message to show first, e.g. how the tool went. */
   notice?: State['notice'];
 }
 
@@ -63,7 +63,7 @@ const LAYOUTS: Layout[] = ['grid', 'rows', 'columns'];
 const RESET_VIEW = { open: undefined, focusId: undefined, full: false, tops: {}, marks: {} } satisfies Partial<State>;
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget, onKdiag, notice }: Props) {
+export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget, onHandoff, notice }: Props) {
   const { exit } = useApp();
   const { columns, rows: termRows } = useWindowSize();
   const [s, setState] = useState<State>({
@@ -267,12 +267,16 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget, o
       return why ? { notice: { text: `can't restart ${name}: ${why}`, color: 'red' } } : { confirm: { kind: 'restart', pod: name } };
     });
 
-  /** Hand the terminal to kdiag for the focused panel's pod, or say why not. */
-  const diagnose = () => {
+  /** Hand the terminal to kdiag or file2pod for the focused panel's pod (and container), or say why not. */
+  const handOff = (tool: Tool) => {
     const pod = podOf(focused);
-    if (!pod) return set({ notice: { text: 'focus a pod panel (its key is in the panels menu) to diagnose its network', color: 'yellow' } });
-    if (!findKdiag()) return set({ notice: { text: INSTALL_KDIAG, color: 'red' } });
-    onKdiag(pod.metadata!.namespace!, pod.metadata!.name!);
+    const what = tool === 'kdiag' ? 'diagnose its network' : 'open its files';
+    if (!pod) return set({ notice: { text: `focus a pod panel (its key is in the panels menu) to ${what}`, color: 'yellow' } });
+    if (!findTool(tool)) return set({ notice: { text: installHint(tool), color: 'red' } });
+    const name = pod.metadata!.name!;
+    const container = focused?.id.startsWith(`${name}/`) ? focused.id.slice(name.length + 1) : undefined;
+    const running = pod.spec?.containers.some((c) => c.name === container);
+    onHandoff(tool, { namespace: pod.metadata!.namespace!, name, container: running ? container : undefined });
     exit();
   };
 
@@ -332,7 +336,8 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget, o
     else if (input === 'b') bottom();
     else if (input === 'f') toggleFollow();
     else if (input === 'r') askRestart();
-    else if (input === 'D') diagnose();
+    else if (input === 'D') handOff('kdiag');
+    else if (input === 'F') handOff('file2pod');
     else if (!isPod && input === 'R') set({ confirm: { kind: 'rollout' } });
     else if (!isPod && input === 'S') set({ confirm: { kind: 'scale', replicas: '' } });
     else if (input === '/') set({ editing: true, query: '' });

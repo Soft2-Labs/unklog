@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { type Target, type Where, completer, connect, connectionHelp, errorMessage, expandHome, findTargets, kubeconfigSource, parseDuration, spin } from 'k2ools-commons';
-import { type Handoff, findKdiag, runKdiag } from './kdiag.ts';
+import { type Handoff, type Tool, findTool, runTool } from './handoff.ts';
 import { type Output, runOnce } from './once.ts';
 import { classifier, loadRules } from './rules.ts';
 
@@ -108,18 +108,18 @@ async function main() {
   // Load the UI only now, after choosing React's production build (much faster than development).
   process.env.NODE_ENV ??= 'production';
   const [{ createElement }, { render }, { App }] = await Promise.all([import('react'), import('ink'), import('./ui/App.tsx')]);
-  // D leaves the screen for kdiag; when kdiag quits, unklog comes back showing the same target.
+  // D (kdiag) and F (file2pod) leave the screen for the tool; when it quits, unklog comes back showing the same target.
   let shown = targets;
   let notice: { text: string; color: string } | undefined;
   for (;;) {
     let handoff: (Handoff & { command: string; target: Target }) | undefined;
-    const onKdiag = (namespace: string, pod: string, target: Target) => {
-      handoff = { namespace, pod, target, context: kube.context, kubeconfig, command: findKdiag()! };
+    const onHandoff = (tool: Tool, pod: { namespace: string; name: string; container?: string }, target: Target) => {
+      handoff = { tool, namespace: pod.namespace, pod: pod.name, container: pod.container, target, context: kube.context, kubeconfig, command: findTool(tool)! };
     };
-    const app = render(createElement(App, { kube, classify, query, targets: shown, tail, sinceSeconds, onKdiag, notice }), { alternateScreen: true });
+    const app = render(createElement(App, { kube, classify, query, targets: shown, tail, sinceSeconds, onHandoff, notice }), { alternateScreen: true });
     await app.waitUntilExit();
     if (!handoff) break;
-    const failed = runKdiag(handoff.command, handoff);
+    const failed = runTool(handoff.command, handoff);
     shown = [handoff.target];
     notice = failed ? { text: failed, color: 'red' } : undefined;
   }

@@ -46,6 +46,7 @@ export function hints(mode: Mode, workload: boolean): Hint[] {
     ['l', 'layout'],
     ['r', "restart the focused panel's pod (asks first)"],
     ['D', "diagnose the focused panel's pod's network (kdiag)"],
+    ['F', "the focused panel's pod's files (file2pod)"],
     ...(workload ? ([['R', 'rollout restart (asks first)'], ['S', 'scale to N replicas (asks first)']] as Hint[]) : []),
     ['?', 'help'],
     ['q', 'quit'],
