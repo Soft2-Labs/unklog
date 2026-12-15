@@ -24,6 +24,12 @@ export class App {
   protected readonly repo = repo;
 
   protected readonly installs: Install[] = [
+    {
+      id: 'krew',
+      label: 'krew',
+      note: 'kubectl plugin · Linux, macOS, Windows',
+      command: ['kubectl krew index add soft2 https://github.com/Soft2-Labs/krew-index.git', 'kubectl krew install soft2/unklog'].join('\n'),
+    },
     { id: 'npm', label: 'npm', note: 'Needs Node.js 22 or newer', command: 'npm install -g unklog' },
     {
       id: 'apt',
