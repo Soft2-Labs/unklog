@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Soft2-Labs/unklog/compare/v0.9.0...v0.10.0) (2026-12-15)
+
+
+### Features
+
+* open file2pod on the focused container with F ([66339ce](https://github.com/Soft2-Labs/unklog/commit/66339cec79b7d595d00d8f869f0fb7bd96b1bb48))
+
 ## [0.9.0](https://github.com/Soft2-Labs/unklog/compare/v0.8.1...v0.9.0) (2026-12-15)
 
 
