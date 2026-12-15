@@ -29,6 +29,7 @@ export function Help({ height, workload }: { height: number; workload: boolean }
             • r (<Text color={ORANGE}>r restart pod</Text> in the header) restarts the pod of the focused panel, and only that pod: after you
             confirm, it is deleted and its controller starts a new one. Pods without a controller are not restarted.
           </Text>
+          <Text>• D opens kdiag on the focused panel's pod: what it can reach on the network, and why not. unklog comes back when kdiag quits.</Text>
           {workload && <Text>• R (<Text color={ORANGE}>R rollout</Text> in the header) restarts every pod of the workload gradually (rollout restart); S scales it to the number of replicas you type.</Text>}
           {workload && <Text>• Each pod has its own panels in the menu bar; open the ones you want side by side.</Text>}
           <Text>• Lines marked <Text color="red">▌</Text> triggered an issue rule; ] and [ jump between them.</Text>

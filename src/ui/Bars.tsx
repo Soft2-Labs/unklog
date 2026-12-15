@@ -45,6 +45,7 @@ export function hints(mode: Mode, workload: boolean): Hint[] {
     ['C', 'log colours on/off'],
     ['l', 'layout'],
     ['r', "restart the focused panel's pod (asks first)"],
+    ['D', "diagnose the focused panel's pod's network (kdiag)"],
     ...(workload ? ([['R', 'rollout restart (asks first)'], ['S', 'scale to N replicas (asks first)']] as Hint[]) : []),
     ['?', 'help'],
     ['q', 'quit'],

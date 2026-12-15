@@ -11,12 +11,26 @@ interface Props {
   targets: Target[];
   tail: number;
   sinceSeconds?: number;
+  onKdiag: (namespace: string, pod: string, target: Target) => void;
+  notice?: { text: string; color: string };
 }
 
 /** Pick a target when the query matched several, then show it. */
-export function App({ kube, classify, query, targets, tail, sinceSeconds }: Props) {
+export function App({ kube, classify, query, targets, tail, sinceSeconds, onKdiag, notice }: Props) {
   const [target, setTarget] = useState(targets.length === 1 ? targets[0] : undefined);
   if (!target) return <Picker tool="unklog" targets={targets} query={query} context={kube.context} onPick={setTarget} />;
   const key = `${target.kind}/${target.namespace}/${target.name}`;
-  return <Viewer key={key} kube={kube} target={target} classify={classify} tail={tail} sinceSeconds={sinceSeconds} onTarget={setTarget} />;
+  return (
+    <Viewer
+      key={key}
+      kube={kube}
+      target={target}
+      classify={classify}
+      tail={tail}
+      sinceSeconds={sinceSeconds}
+      onTarget={setTarget}
+      onKdiag={(namespace, pod) => onKdiag(namespace, pod, target)}
+      notice={notice}
+    />
+  );
 }

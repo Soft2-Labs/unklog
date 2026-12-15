@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { type Where, completer, connect, connectionHelp, errorMessage, expandHome, findTargets, kubeconfigSource, parseDuration, spin } from 'k2ools-commons';
+import { type Target, type Where, completer, connect, connectionHelp, errorMessage, expandHome, findTargets, kubeconfigSource, parseDuration, spin } from 'k2ools-commons';
+import { type Handoff, findKdiag, runKdiag } from './kdiag.ts';
 import { classifier, loadRules } from './rules.ts';
 
 const { completeWithin, completion } = completer({
@@ -88,8 +89,21 @@ async function main() {
   // Load the UI only now, after choosing React's production build (much faster than development).
   process.env.NODE_ENV ??= 'production';
   const [{ createElement }, { render }, { App }] = await Promise.all([import('react'), import('ink'), import('./ui/App.tsx')]);
-  const app = render(createElement(App, { kube, classify, query, targets, tail, sinceSeconds }), { alternateScreen: true });
-  await app.waitUntilExit();
+  // D leaves the screen for kdiag; when kdiag quits, unklog comes back showing the same target.
+  let shown = targets;
+  let notice: { text: string; color: string } | undefined;
+  for (;;) {
+    let handoff: (Handoff & { command: string; target: Target }) | undefined;
+    const onKdiag = (namespace: string, pod: string, target: Target) => {
+      handoff = { namespace, pod, target, context: kube.context, kubeconfig, command: findKdiag()! };
+    };
+    const app = render(createElement(App, { kube, classify, query, targets: shown, tail, sinceSeconds, onKdiag, notice }), { alternateScreen: true });
+    await app.waitUntilExit();
+    if (!handoff) break;
+    const failed = runKdiag(handoff.command, handoff);
+    shown = [handoff.target];
+    notice = failed ? { text: failed, color: 'red' } : undefined;
+  }
   process.exit(0);
 }
 

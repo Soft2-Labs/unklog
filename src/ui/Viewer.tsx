@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box, type Key, Text, useApp, useInput, useWindowSize } from 'ink';
 import type { V1Pod } from '@kubernetes/client-node';
 import { cannotRestart, owningDeployment, restartPod, rolloutRestart, scale } from '../actions.ts';
+import { INSTALL_KDIAG, findKdiag } from '../kdiag.ts';
 import type { Line } from '../lines.ts';
 import type { Classify } from '../rules.ts';
 import { type Kube, type Target, errorMessage, podHealthy } from 'k2ools-commons';
@@ -24,6 +25,10 @@ interface Props {
   sinceSeconds?: number;
   /** Show another target (after restarting a deployment's pod, which comes back under a new name). */
   onTarget: (target: Target) => void;
+  /** Leave the screen to diagnose a pod's network with kdiag; unklog comes back when it quits. */
+  onKdiag: (namespace: string, pod: string) => void;
+  /** A message to show first, e.g. how kdiag went. */
+  notice?: State['notice'];
 }
 
 interface State {
@@ -58,11 +63,11 @@ const LAYOUTS: Layout[] = ['grid', 'rows', 'columns'];
 const RESET_VIEW = { open: undefined, focusId: undefined, full: false, tops: {}, marks: {} } satisfies Partial<State>;
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }: Props) {
+export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget, onKdiag, notice }: Props) {
   const { exit } = useApp();
   const { columns, rows: termRows } = useWindowSize();
   const [s, setState] = useState<State>({
-    full: false, wrap: false, timestamps: true, colors: false, layout: 'grid', issue: -1, editing: false, query: '', tops: {}, marks: {},
+    full: false, wrap: false, timestamps: true, colors: false, layout: 'grid', issue: -1, editing: false, query: '', tops: {}, marks: {}, notice,
   });
   const set = (patch: Partial<State>) => setState((prev) => ({ ...prev, ...patch }));
   /** Change state from its latest value, so keys that arrive faster than renders (a held key) all count. */
@@ -262,6 +267,15 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
       return why ? { notice: { text: `can't restart ${name}: ${why}`, color: 'red' } } : { confirm: { kind: 'restart', pod: name } };
     });
 
+  /** Hand the terminal to kdiag for the focused panel's pod, or say why not. */
+  const diagnose = () => {
+    const pod = podOf(focused);
+    if (!pod) return set({ notice: { text: 'focus a pod panel (its key is in the panels menu) to diagnose its network', color: 'yellow' } });
+    if (!findKdiag()) return set({ notice: { text: INSTALL_KDIAG, color: 'red' } });
+    onKdiag(pod.metadata!.namespace!, pod.metadata!.name!);
+    exit();
+  };
+
   const handleKey = (input: string, key: Key) => {
     const c = s.confirm;
     if (c?.kind === 'scale') {
@@ -318,6 +332,7 @@ export function Viewer({ kube, target, classify, tail, sinceSeconds, onTarget }:
     else if (input === 'b') bottom();
     else if (input === 'f') toggleFollow();
     else if (input === 'r') askRestart();
+    else if (input === 'D') diagnose();
     else if (!isPod && input === 'R') set({ confirm: { kind: 'rollout' } });
     else if (!isPod && input === 'S') set({ confirm: { kind: 'scale', replicas: '' } });
     else if (input === '/') set({ editing: true, query: '' });

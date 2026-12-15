@@ -149,6 +149,8 @@ This is what a crash-looping pod looks like:
 - **Deployments and statefulsets.** Every pod is in the panels menu: open any of them side by side.
 - **Find pods by part of their name.** In any namespace, with a picker when several match.
 - **Restart a pod, roll out, scale.** Restart the focused pod, rollout-restart or scale a deployment or statefulset. Each asks first.
+- **Network diagnostics with kdiag.** `D` opens [kdiag](https://github.com/Soft2-Labs/kdiag) on the
+  focused pod, since a crash loop is often a connection problem; unklog comes back when kdiag quits.
 - **Works like kubectl.** Same kubeconfig, contexts and credentials. Only reads, except for a restart or scale you confirm.
 
 ## What you see
@@ -182,6 +184,7 @@ essential keys. Press `?` for all keys.
 | `]`, `[` | jump to the next / previous issue |
 | `W`, `t`, `l`, `C` | wrap lines, timestamps, layout (grid, rows, columns), log colours (off by default) |
 | `r` | restart the focused panel's pod, and only that pod (the orange `r restart pod` in the header): asks first, then deletes it so its controller starts a new one |
+| `D` | diagnose the focused panel's pod's network with [kdiag](https://github.com/Soft2-Labs/kdiag), in the same terminal, on the same cluster; unklog comes back when kdiag quits. kdiag must be on the `PATH` (`npm install -g @soft2labs/kdiag`, or its krew plugin) |
 | `R`, `S` | deployments and statefulsets: rollout restart (the orange `R rollout` in the header); scale to the number of replicas you type. Both ask first |
 | `?`, `q` | help, quit |
 
