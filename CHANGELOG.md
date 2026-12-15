@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/Soft2-Labs/unklog/compare/v0.8.1...v0.9.0) (2026-12-15)
+
+
+### Features
+
+* add --once and -o json for scripts and CI ([9430a5f](https://github.com/Soft2-Labs/unklog/commit/9430a5f529f76d22d71320f57d77f9a32619d58b))
+* open kdiag on the focused pod with D ([5528e08](https://github.com/Soft2-Labs/unklog/commit/5528e08d910c9b6ef4ed318bed7d581ce2b65ecc))
+
 ## [0.8.1](https://github.com/Soft2-Labs/unklog/compare/v0.8.0...v0.8.1) (2026-12-14)
 
 
