@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/Soft2-Labs/unklog/compare/v0.10.0...v0.10.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* build and sign the macOS executables on Linux ([208b774](https://github.com/Soft2-Labs/unklog/commit/208b7747736066ecc984ecdd3c09ed75c4211efa))
+
 ## [0.10.0](https://github.com/Soft2-Labs/unklog/compare/v0.9.0...v0.10.0) (2026-12-15)
 
 
