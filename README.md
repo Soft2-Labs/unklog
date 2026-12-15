@@ -74,6 +74,7 @@ unklog api                  # pods whose name contains "api", in any namespace
 unk -n prod api             # the same, only in namespace prod
 unk deploy/api              # a deployment (also: sts/<name> for statefulsets)
 unk --context staging api   # another kubeconfig context
+unk --once deploy/api       # print what is wrong, then OK or NOK, and exit (for scripts and CI)
 ```
 
 - **Finding the target.** The query is any part of the name. One match opens directly;
@@ -103,6 +104,37 @@ context…), it says what went wrong and which context, server and kubeconfig it
 | `--tail <lines>` | log lines per container (default 500) |
 | `--since <duration>` | only logs newer than e.g. `30s`, `10m`, `2h` |
 | `--rules <dir>` | extra issue rules; can be repeated |
+| `--once` | look once without the screen, print what is wrong and exit (see below) |
+| `-o, --output text\|json` | how `--once` prints; implies `--once` |
+
+**In scripts and CI**, `--once` prints the pods and their containers' states, warning events, the
+issues found in logs, events and statuses (with why and what to check), then **OK** or **NOK**:
+
+```
+$ unklog --once -n unklog-demo api
+unklog unklog-demo/api · ctx staging
+pods
+  ● api  CrashLoopBackOff · 3 restarts
+      ✔ init:migrate         Completed · exit 0
+      ✖ app                  CrashLoopBackOff · ↻ 3
+      ✔ proxy                running
+warnings
+  ⚠ BackOff Back-off restarting failed container app in pod api_unklog-demo(0cc9fdf3-…) (×4)
+issues
+  ✖ Database connection failed  app:4
+      ERROR dial tcp 10.0.4.7:5432: connect: connection refused
+      why: The application can't reach its database. …
+      check: • The database pod is running and its Service has endpoints (kubectl get endpoints)
+             • Host and port in the app's config or Secret
+
+NOK  pod api is CrashLoopBackOff · 2 errors: Database connection failed, Container keeps crashing (CrashLoopBackOff)
+```
+
+It is **OK** when every pod is healthy, a deployment or statefulset has all its replicas ready, and no
+issue of severity error was found; warnings don't make it NOK. The exit status is 0 for OK, 1 for NOK,
+and 2 when unklog couldn't look (no match, several matches, no permission…). `-o json` prints the same
+as JSON: `ok`, `problems` (why it is NOK), `workload`, `pods` (with each container's `state` and
+`level`: `ok`, `warning` or `error`), `warnings` and `issues`; an error as `{"ok": false, "error": "…"}`.
 
 This is what a crash-looping pod looks like:
 

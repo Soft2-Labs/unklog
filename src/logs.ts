@@ -152,16 +152,7 @@ class Stream {
       this.prev.complete = lines.length < tail;
       for (const line of lines) this.push(line, this.prev);
     }
-    const last = status.lastState?.terminated;
-    const details = [
-      `restart #${status.restartCount}`,
-      last?.reason,
-      last && `exit ${last.exitCode}`,
-      last?.signal && `signal ${last.signal}`,
-      last?.finishedAt && `at ${clock(new Date(last.finishedAt).toISOString())}`,
-      last?.message,
-    ];
-    this.sep = [makeLine(`── ${details.filter(Boolean).join(' · ')} ──`, 'sep', 'status', classify)];
+    this.sep = [restartSeparator(status, classify)];
     this.changed();
   }
 
@@ -263,7 +254,22 @@ class Stream {
   }
 }
 
-function parse(text: string, kind: Line['kind'], classify: Classify): Line[] {
+/** The line between a container's previous run and the current one: how the previous run ended. */
+export function restartSeparator(status: V1ContainerStatus, classify: Classify): Line {
+  const last = status.lastState?.terminated;
+  const details = [
+    `restart #${status.restartCount}`,
+    last?.reason,
+    last && `exit ${last.exitCode}`,
+    last?.signal && `signal ${last.signal}`,
+    last?.finishedAt && `at ${clock(new Date(last.finishedAt).toISOString())}`,
+    last?.message,
+  ];
+  return makeLine(`── ${details.filter(Boolean).join(' · ')} ──`, 'sep', 'status', classify);
+}
+
+/** Log text fetched with timestamps, as lines; none if the kubelet no longer keeps the logs. */
+export function parse(text: string, kind: Line['kind'], classify: Classify): Line[] {
   if (logsRemoved(text)) return [];
   return text
     .split('\n')
